@@ -873,6 +873,19 @@ saved yet. They also make the editor open the profile that the broadcaster works
     `Unsaved changes`. An edit that the broadcaster changes back to the saved value gives
     `No unsaved changes` again.
 
+76. **Save stays in view.** The editor has a bar at the top of its page. The bar contains the
+    profile name, Save, the marker from rule 67 and the companion-server status line (rule 29).
+    The bar stays at the top of the window while the broadcaster scrolls the page. The controls
+    and their help popovers go behind the bar. The bar does not cover the preview. The bar has the
+    same height with and without the note below.
+
+    The profile name in the bar is text. It is the same as the name field in the Profile section,
+    and it changes when the broadcaster types in that field. The editor has only one Save.
+
+    While the marker is `Unsaved changes`, the bar also shows the note
+    `OBS does not show these changes yet.` While the marker is `No unsaved changes`, the bar does
+    not show the note.
+
 68. **The editor asks before it goes away with unsaved changes.** While the editor shows
     `Unsaved changes`, it tells the browser to ask the broadcaster before the browser closes,
     reloads, or leaves the editor. The browser shows its own prompt. While the editor shows

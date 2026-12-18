@@ -148,11 +148,21 @@ so a blank seconds per page or pin top N writes `0` until the next load.
 logo list load and the write controls are live. False ⇒ the editor degrades to client-only authoring
 (`exportJson()` downloads a `config.json` to commit for static mode); the status line says so.
 
-**Unsaved changes and the open profile (rules 67–69).**
+**Unsaved changes and the open profile (rules 67–69, 76).**
 
 - The saved state is one string: `JSON.stringify({ config, name: profileName })`, or `null` for
   no saved state. A `$derived` compares it with the same string for the current state. The marker
   is `<span data-testid="save-state">` in the same `.row` as Save.
+- The bar is `<header class="config__bar" data-testid="save-bar">`, a direct child of `.config`. It
+  is `position: sticky` with `top: 0`. A sticky element stays only inside its parent, so the bar
+  must not move into a panel section. Its `z-index` is more than 20, the `z-index` of the help
+  popover in `HelpTip.svelte`.
+- `.config` declares the bar height as `--save-bar-h`. The bar has `height: var(--save-bar-h)`, and
+  the sticky `.preview` has `top: calc(var(--save-bar-h) + 1rem)`. The `.row` in the bar has
+  `flex-wrap: nowrap`, so the note cannot make the bar higher. In a narrow window, the status line
+  gets an ellipsis.
+- The bar shows `profileName` in `data-testid="save-bar-profile"` and the note in
+  `data-testid="unsaved-note"`.
 - `saveProfile()` and `loadProfile()` set the saved state and the stored name only after their
   API call succeeds. `exportJson()` sets neither. `deleteProfile()` sets the saved state to `null`
   when it deletes `profileName`, and removes the stored name when it deletes that name.
