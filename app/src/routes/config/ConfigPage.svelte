@@ -15,7 +15,9 @@
     isLowerThird,
     rendersPlate,
     rendersText,
-    TEXT_SCALE_PRESETS,
+    TEXT_SCALE_MIN,
+    TEXT_SCALE_MAX,
+    TEXT_SCALE_STEP,
     normalizeGraceSeconds,
     RANGED_DWELL_MIN,
     RANGED_DWELL_MAX,
@@ -571,12 +573,12 @@
   // behaviour rather than a column and whose camelCase key is no label (overlay-config 38).
   const METRIC_LABEL = { lapFlash: { text: 'lap flash', help: 'the lap flash' } }
   const setHideWhenIdle = (key, hide) => (config = editor.setWidgetHideWhenIdle(config, key, hide))
-  // #188: the text-size preset; also rescales the widget's width (overlay-config rule 41).
-  // A preset change ends any live drag first, so no later pointer step writes the drag-start
-  // geometry and origin over it (rule 41d).
-  const setTextScale = (key, preset) => {
+  // #188 / #480: the text size in percent; also resizes the widget (overlay-config rule 41).
+  // A change of text size ends any live drag first, so no later pointer step writes the
+  // drag-start geometry and origin over it (rule 41d).
+  const setTextScale = (key, size) => {
     endDrag()
-    config = editor.setWidgetTextScale(config, key, preset)
+    config = editor.setWidgetTextScale(config, key, size)
   }
   // Lower-third trigger knobs (only surfaced for lower-third widgets).
   const setTrigger = (key, value) => (config = editor.setWidgetField(config, key, 'trigger', value))
@@ -1072,20 +1074,22 @@
               </label>
             {/if}
             {#if rendersText(key)}
-              <!-- #188: text size preset. Picking a bigger one widens the widget by the
-                   same ratio so its layout keeps its proportions. -->
-              <label class="num">
+              <!-- #188 / #480: text size in percent. Each value resizes the widget from its
+                   100 geometry (overlay-config rule 41) and applies at once, like the
+                   plate-opacity slider (rule 44a). -->
+              <label class="checkline text-scale-row">
                 text size
                 <HelpTip text={FIELD_HELP.textScale} label="text size" testid="help-text-scale-{key}" />
-                <select
+                <input
+                  type="range"
+                  min={TEXT_SCALE_MIN}
+                  max={TEXT_SCALE_MAX}
+                  step={TEXT_SCALE_STEP}
                   data-testid="text-scale-{key}"
                   value={w.textScale}
-                  onchange={(e) => setTextScale(key, e.currentTarget.value)}
-                >
-                  {#each TEXT_SCALE_PRESETS as preset (preset)}
-                    <option value={preset}>{preset}</option>
-                  {/each}
-                </select>
+                  oninput={(e) => setTextScale(key, Number(e.currentTarget.value))}
+                />
+                <span class="text-scale-value" data-testid="text-scale-value-{key}">{w.textScale}%</span>
               </label>
             {/if}
             {#if widgetSupportsAutoHide(key)}
@@ -2028,9 +2032,16 @@
   }
   /* The slider takes the spare width; the readout keeps a fixed, tabular column so
      dragging it does not shuffle the row. */
-  .plate-row input[type='range'] {
+  .plate-row input[type='range'],
+  .text-scale-row input[type='range'] {
     flex: 1;
     padding: 0;
+  }
+  .text-scale-value {
+    min-width: 2.8rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: #e7ecf3;
   }
   .plate-value {
     min-width: 2.2rem;
