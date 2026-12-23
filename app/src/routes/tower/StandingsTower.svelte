@@ -47,7 +47,8 @@
     // it never changes width) or 'full' (E. Jacobs, the tower growing to fit).
     // `configuredWidth` is the tower's configured width in canvas px (/all passes its `w`;
     // standalone leaves it null and the resolved --bc-tower-width is used). `textScale` is
-    // only a reset trigger for the full-style width; the slot's type tokens do the scaling.
+    // a reset trigger for the full-style width and a re-measure trigger for the row tokens;
+    // the slot's tokens do the scaling.
     nameStyle = 'short',
     configuredWidth = null,
     textScale = null,
@@ -251,6 +252,9 @@
   let tokenPx = $state({ header: 38, row: 44, towerWidth: 400, borderY: 2 })
   $effect(() => {
     if (!towerEl || typeof getComputedStyle !== 'function') return
+    // A textScale change re-declares the row tokens on the /all slot without a remount, so
+    // measure again (tower-overflow.md rule 2a). The effect runs after the slot's style updates.
+    void textScale
     const cs = getComputedStyle(towerEl)
     const header = parseFloat(cs.getPropertyValue('--bc-widget-header'))
     const row = parseFloat(cs.getPropertyValue('--bc-row-standard'))
@@ -1227,6 +1231,10 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    /* The page's line height (app.css :root 18px/145%) inherits as a fixed length, so a
+       bigger text size would cut the glyphs here. A factor of the name's own size keeps the
+       inherited 26.1px at the 22px base and grows with the text (overlay-config rule 39b). */
+    line-height: calc(26.1 / 22);
   }
 
   .row__gap {

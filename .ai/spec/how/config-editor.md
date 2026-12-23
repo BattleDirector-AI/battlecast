@@ -100,7 +100,7 @@ with the previous step's config (`what/overlay-config.md` rule 41c). Because `dr
 taken at `pointerdown`, a drag must not outlive a change it does not know about (rule 41d):
 `endDrag()` is the one way a drag ends, and it runs from `pointerup`, from `pointercancel`, from
 window `blur`, from `onDrag` when the drag's pointer moves with `event.buttons === 0` (checked after
-the `pointerId` filter, before any geometry is placed), from `setTextScale` before the preset is applied, and from `loadProfile` right after the loaded profile
+the `pointerId` filter, before any geometry is placed), from `setTextScale` before the new text size is applied, and from `loadProfile` right after the loaded profile
 is assigned to `config` (not when the load is requested, and not on a failed or not-found load).
 Every code path that assigns a config not derived from the current one (a loaded or imported
 profile) calls `endDrag()` the same way; ordinary edits, which derive the next config from the
@@ -313,6 +313,16 @@ instead of snapping to the default layout (#353). The first failed tick after a 
   when `config.slides.logo` is that URL (rule 75). The help copy keys in
   `configHelp.js` `FIELD_HELP` are `eventSection`, `eventSeries`, `eventRound`, `eventTrack`,
   `eventLogo` and `eventLogoUpload`.
+- **Text size** (`what/overlay-config.md` rules 39–41b, `docs/decisions/0043-text-size-slider.md`).
+  `overlayConfig.js` normalizes `textScale` to a whole number from 100 to 200 and maps the three
+  old strings. `typeScale.js` gives the slot tokens: `textScaleVars` takes the scale (`textScale` ÷
+  100) and declares the `--bc-size-*` tokens and, above 1.3, the five row-height tokens of
+  `spacing.css`. `AllView.textScale.test.js` reads both token files and fails if the maps in
+  `typeScale.js` do not agree with them. `setWidgetTextScale` in `configEditor.js` takes a number.
+  It records and restores `textScaleOrigin` as `{ x, y, w, h }`. `trackOrigin` moves each of the
+  four parts. The widget row shows an `<input type="range">` with
+  `data-testid="text-scale-{key}"`, and a `<span data-testid="text-scale-value-{key}">` that shows
+  the value with `%`. It uses `oninput`, as the plate-opacity slider does.
 - **Drag listeners live on `window`,** attached in `startDrag` and removed in `endDrag`, so a pointer
   that leaves the preview box still tracks and still releases. There are four — `pointermove` →
   `onDrag`, `pointerup` → `onPointerEnd`, `pointercancel` → `onPointerEnd`, `blur` → `endDrag` —

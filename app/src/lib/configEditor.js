@@ -11,8 +11,10 @@ import {
   normalizeNameStyle,
   MIN_CANVAS,
   finiteOrNull,
-  TEXT_SCALES,
+  TEXT_SCALE_MIN,
+  normalizeTextScale,
   textScaleFactor,
+  textRowFactor,
   rendersText,
   normalizeInfoLine,
   INFO_LINES_MAX,
@@ -32,18 +34,21 @@ function clampGeometry(w, canvas) {
   }
 }
 
-/** A widget at a bigger text preset remembers its `normal` x/w (`textScaleOrigin`,
- *  overlay-config.md rule 41a). After an editor geometry edit, move ONLY the part of the origin
- *  the broadcaster asked to change: a new x moves the origin's x, a new w moves the origin's w
- *  (÷ the factor). A vertical-only drag, a zero-pixel jitter, a height resize, or an x the
- *  keep-on-canvas clamp moved on its own leaves the origin alone. `prev` is the widget the edit
- *  started from: for a preview drag that is the widget at pointerdown, so the whole drag is one
- *  edit and a drag away and back leaves the origin as it was (rule 41c). */
-function trackOrigin(prev, placed, { x = false, w = false }) {
-  if (placed.textScale === 'normal' || !placed.textScaleOrigin) return placed
+/** A widget away from text size 100 remembers its 100 geometry (`textScaleOrigin`,
+ *  overlay-config.md rule 41a). After an editor geometry edit, move ONLY the parts of the origin
+ *  the broadcaster asked to change, and only when the stored (clamped) value changed: a new x or
+ *  y moves that part as is, a new w moves the origin's w (÷ the scale), a new h its h (÷ the row
+ *  factor). A vertical-only drag, a zero-pixel jitter, or an x/y the keep-on-canvas clamp moved on
+ *  its own leaves the other parts alone. `prev` is the widget the edit started from: for a preview
+ *  drag that is the widget at pointerdown, so the whole drag is one edit and a drag away and back
+ *  leaves the origin as it was (rule 41c). */
+function trackOrigin(prev, placed, parts) {
+  if (placed.textScale === TEXT_SCALE_MIN || !placed.textScaleOrigin) return placed
   const origin = { ...(prev.textScaleOrigin ?? placed.textScaleOrigin) }
-  if (x && placed.x !== prev.x) origin.x = placed.x
-  if (w && placed.w !== prev.w) origin.w = Math.round(placed.w / textScaleFactor(placed.textScale))
+  if (parts.x && placed.x !== prev.x) origin.x = placed.x
+  if (parts.y && placed.y !== prev.y) origin.y = placed.y
+  if (parts.w && placed.w !== prev.w) origin.w = Math.round(placed.w / textScaleFactor(placed.textScale))
+  if (parts.h && placed.h !== prev.h) origin.h = Math.round(placed.h / textRowFactor(placed.textScale))
   return { ...placed, textScaleOrigin: origin }
 }
 
@@ -53,36 +58,44 @@ export function setWidgetField(config, key, field, value) {
   if (!next.widgets[key]) return next
   const prev = next.widgets[key]
   const placed = clampGeometry({ ...prev, [field]: value }, next.canvas)
-  next.widgets[key] = trackOrigin(prev, placed, { x: field === 'x', w: field === 'w' })
+  next.widgets[key] = trackOrigin(prev, placed, { [field]: true })
   return next
 }
 
-/** Set a widget's text-size preset (overlay-config.md rule 41). Leaving `normal` records the
- *  widget's normal x/w as `textScaleOrigin`; every bigger preset is computed from that origin
- *  (never chained from the previous preset, so no rounding drift), then kept on canvas; going
- *  back to `normal` restores the origin exactly and drops it. y/h never change. */
-export function setWidgetTextScale(config, key, preset) {
+/** Set a widget's text size in percent (overlay-config.md rule 41). Leaving 100 records the
+ *  widget's 100 geometry as `textScaleOrigin`; every other size is computed from that origin
+ *  (never chained from the previous size, so no rounding drift): w × the scale, h × the row
+ *  factor, then kept on canvas. Going back to 100 restores the origin exactly and drops it. */
+export function setWidgetTextScale(config, key, size) {
   const next = normalizeConfig(config)
   const w = next.widgets[key]
-  if (!w || !rendersText(key) || !Object.prototype.hasOwnProperty.call(TEXT_SCALES, preset)) return next
-  if (preset === w.textScale) return next
-  // A profile can reach a bigger preset without an origin (hand-edited, or saved before
-  // origins existed): derive one from the current geometry.
+  if (!w || !rendersText(key)) return next
+  const percent = normalizeTextScale(size)
+  if (percent === w.textScale) return next
+  // A profile can be away from 100 without an origin (hand-edited, or saved before origins
+  // existed): derive one from the current geometry.
   const origin =
-    w.textScale === 'normal'
-      ? { x: w.x, w: w.w }
-      : w.textScaleOrigin ?? { x: w.x, w: Math.round(w.w / textScaleFactor(w.textScale)) }
+    w.textScale === TEXT_SCALE_MIN
+      ? { x: w.x, y: w.y, w: w.w, h: w.h }
+      : w.textScaleOrigin ?? {
+          x: w.x,
+          y: w.y,
+          w: Math.round(w.w / textScaleFactor(w.textScale)),
+          h: Math.round(w.h / textRowFactor(w.textScale)),
+        }
   const rest = { ...w }
   delete rest.textScaleOrigin
   next.widgets[key] =
-    preset === 'normal'
-      ? clampGeometry({ ...rest, textScale: 'normal', x: origin.x, w: origin.w }, next.canvas)
+    percent === TEXT_SCALE_MIN
+      ? clampGeometry({ ...rest, textScale: percent, ...origin }, next.canvas)
       : clampGeometry(
           {
             ...rest,
-            textScale: preset,
+            textScale: percent,
             x: origin.x,
-            w: Math.round(origin.w * textScaleFactor(preset)),
+            y: origin.y,
+            w: Math.round(origin.w * textScaleFactor(percent)),
+            h: Math.round(origin.h * textRowFactor(percent)),
             textScaleOrigin: origin,
           },
           next.canvas,
@@ -96,7 +109,7 @@ export function moveWidget(config, key, x, y, from) {
   const next = normalizeConfig(config)
   if (!next.widgets[key]) return next
   const prev = next.widgets[key]
-  next.widgets[key] = trackOrigin(from ?? prev, clampGeometry({ ...prev, x, y }, next.canvas), { x: true })
+  next.widgets[key] = trackOrigin(from ?? prev, clampGeometry({ ...prev, x, y }, next.canvas), { x: true, y: true })
   return next
 }
 
@@ -105,7 +118,7 @@ export function resizeWidget(config, key, w, h, from) {
   const next = normalizeConfig(config)
   if (!next.widgets[key]) return next
   const prev = next.widgets[key]
-  next.widgets[key] = trackOrigin(from ?? prev, clampGeometry({ ...prev, w, h }, next.canvas), { w: true })
+  next.widgets[key] = trackOrigin(from ?? prev, clampGeometry({ ...prev, w, h }, next.canvas), { w: true, h: true })
   return next
 }
 

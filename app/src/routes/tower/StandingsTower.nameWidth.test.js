@@ -364,7 +364,7 @@ describe('full-style width — settings resets (rule 48)', () => {
     ['cycle', { cycle: { enabled: false, perPageSeconds: 8, pinTop: 3, pinScope: 'overall', pinSubject: true } }, '110px'],
     ['classDisplay', { classDisplay: 'grouped' }, '110px'],
     ['the configured width', { configuredWidth: 180 }, '180px'],
-    ['textScale', { textScale: 'large' }, '110px'],
+    ['textScale', { textScale: 115 }, '110px'],
   ])('resets when %s changes', async (_label, change, expected) => {
     const view = await mount({ snapshot: withLong(), configuredWidth: 100 })
     await update(view, { snapshot: withNames(NAMES) })
