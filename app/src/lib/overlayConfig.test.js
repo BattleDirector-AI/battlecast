@@ -718,3 +718,20 @@ describe('normalizeConfig — theme.classColors (#197, ADR 0010)', () => {
     expect(reloaded.theme.classColors).toEqual({ gtp: '#123456', gte: '#abcdef' })
   })
 })
+
+// #486: the default qualifying slot holds its plate. happy-dom does no layout, so the plate height
+// is the Chromium measurement at text size 100 (qualifying-target fixture on /all: 116.28px, a
+// head line and a label/value row of timing cells). The real-layout check is #485's.
+describe('default layout: the qualifying slot holds its plate', () => {
+  const QUALIFYING_PLATE_PX = 116.28
+  const { qualifying, driver } = DEFAULT_CONFIG.widgets
+
+  it('is at least as tall as the plate', () => {
+    expect(qualifying.h).toBeGreaterThanOrEqual(Math.ceil(QUALIFYING_PLATE_PX))
+  })
+
+  it('ends above the driver lower-third, which sits below it in the same column', () => {
+    expect(qualifying.y + qualifying.h).toBeLessThanOrEqual(driver.y)
+    expect(qualifying.y + QUALIFYING_PLATE_PX).toBeLessThanOrEqual(driver.y)
+  })
+})
