@@ -497,9 +497,9 @@ describe('AllView — full-style tower width (rule 48)', () => {
     await settle()
     expect(minWidth(view.container)).toBe('210px')
 
-    // A text-size preset with the same w (set directly, not through the editor's widening).
+    // A text size with the same w (set directly, not through the editor's widening).
     await view.rerender({
-      config: normalizeConfig({ theme: { nameStyle: 'full' }, widgets: { tower: { w: 100, textScale: 'large' } } }),
+      config: normalizeConfig({ theme: { nameStyle: 'full' }, widgets: { tower: { w: 100, textScale: 115 } } }),
     })
     await settle()
     expect(minWidth(view.container)).toBe('130px')

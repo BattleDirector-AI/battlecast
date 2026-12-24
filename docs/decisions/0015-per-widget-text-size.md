@@ -1,7 +1,8 @@
 # Decision: per-widget text size presets, with the editor widening the widget
 
 **Issues:** #188 (follow-up to #186) · **Milestone:** 0.13.0
-**Status:** Accepted · **Date:** 2026-10-16
+**Status:** Accepted; its three presets and its fixed `y`/`h` are superseded by
+`0043-text-size-slider.md` · **Date:** 2026-10-16
 
 A broadcaster-tunable text size, per widget, in `/config`.
 

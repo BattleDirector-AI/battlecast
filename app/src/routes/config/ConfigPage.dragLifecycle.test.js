@@ -3,9 +3,9 @@ import { render, cleanup, fireEvent } from '@testing-library/svelte'
 import { tick } from 'svelte'
 
 /* When a preview drag ends (overlay-config.md rule 41d): on release, on `pointercancel`, on a
- * text-size preset change, and when a profile load replaces the whole config. After it ends, a
+ * text-size change, and when a profile load replaces the whole config. After it ends, a
  * further pointer step must change nothing, so the drag-start geometry and `textScaleOrigin`
- * (rule 41c) are never written back over what the preset change or the load produced. Driven
+ * (rule 41c) are never written back over what the text-size change or the load produced. Driven
  * through real pointer events on the preview handles; the outcome is read from the config the
  * editor exports, not just from the x/w fields. */
 vi.mock('../../lib/configApi.js', () => ({
@@ -48,8 +48,11 @@ async function type(c, field, v) {
   await tick()
 }
 
-async function pick(c, preset, key = 'tower') {
-  await fireEvent.change(input(c, 'text-scale', key), { target: { value: preset } })
+/** Move a widget's text-size slider to `size` (one `input`, rule 40). */
+async function pick(c, size, key = 'tower') {
+  const slider = input(c, 'text-scale', key)
+  expect(slider, `no text-size slider for ${key}`).toBeTruthy()
+  await fireEvent.input(slider, { target: { value: String(size) } })
   await tick()
 }
 
@@ -92,12 +95,12 @@ async function exported(c) {
   return JSON.parse(text)
 }
 
-/** The tower at x 1500, w 380, then `larger`: 494 wide, kept on canvas at x 1426,
- *  origin { x: 1500, w: 380 }. */
-async function edgeTowerAtLarger(c) {
+/** The tower at x 1500, w 380, then 130: 494 wide, kept on canvas at x 1426,
+ *  origin { x: 1500, y: 24, w: 380, h: 900 }. */
+async function edgeTowerAt130(c) {
   await type(c, 'x', 1500)
   await type(c, 'w', 380)
-  await pick(c, 'larger')
+  await pick(c, 130)
   expect(value(c, 'x')).toBe(1426)
   expect(value(c, 'w')).toBe(494)
 }
@@ -108,22 +111,22 @@ async function mount() {
   return container
 }
 
-describe('a text-size preset change ends a live drag (rule 41d)', () => {
-  it('large → normal → large while the pointer is held keeps the new origin; later steps move nothing', async () => {
+describe('a text-size change ends a live drag (rule 41d)', () => {
+  it('130 → 100 → 115 while the pointer is held keeps the new origin; later steps move nothing', async () => {
     const c = await mount()
-    await edgeTowerAtLarger(c)
+    await edgeTowerAt130(c)
     await down(c)
     await moveTo(c, -30) // x 1396; as one rule 41c edit the origin x is now 1396
     expect(value(c, 'x')).toBe(1396)
 
-    // Pointer still held: the select keeps focus, so arrow keys can walk the presets.
-    await pick(c, 'normal') // origin restored: x 1396, w 380
-    await pick(c, 'large') // fresh origin { x: 1396, w: 380 }; w 437
+    // Pointer still held: the slider keeps focus, so arrow keys can walk the sizes.
+    await pick(c, 100) // origin restored: x 1396, w 380
+    await pick(c, 115) // fresh origin { x: 1396, y: 24, w: 380, h: 900 }; w 437
     expect(value(c, 'x')).toBe(1396)
     expect(value(c, 'w')).toBe(437)
 
-    // The drag ended at the preset change: these steps must not move the tower, nor write the
-    // drag-start widget's origin ({ x: 1500, w: 380 } at `larger`) back over the new one.
+    // The drag ended at the text-size change: these steps must not move the tower, nor write the
+    // drag-start widget's origin ({ x: 1500, y: 24, w: 380, h: 900 } at 130) back over the new one.
     // Checked right after the step too, so re-copying the widget and dragging on does not pass.
     await moveTo(c, -40)
     expect(value(c, 'x')).toBe(1396)
@@ -131,34 +134,34 @@ describe('a text-size preset change ends a live drag (rule 41d)', () => {
     await up()
 
     const tower = (await exported(c)).widgets.tower
-    expect(tower.textScale).toBe('large')
+    expect(tower.textScale).toBe(115)
     expect(tower.x).toBe(1396)
     expect(tower.w).toBe(437)
-    expect(tower.textScaleOrigin).toEqual({ x: 1396, w: 380 })
+    expect(tower.textScaleOrigin).toEqual({ x: 1396, y: 24, w: 380, h: 900 })
   })
 
-  it('changing another widget\'s preset also ends the drag of the tower', async () => {
+  it('changing another widget\'s text size also ends the drag of the tower', async () => {
     const c = await mount()
     await type(c, 'x', 600)
     await down(c)
     await moveTo(c, -20)
     expect(value(c, 'x')).toBe(580)
 
-    await pick(c, 'large', 'battle')
+    await pick(c, 115, 'battle')
     await moveTo(c, -50)
     await up()
 
     const cfg = await exported(c)
     expect(cfg.widgets.tower.x).toBe(580)
-    expect(cfg.widgets.battle.textScale).toBe('large')
+    expect(cfg.widgets.battle.textScale).toBe(115)
   })
 
-  it('the next drag after the preset change works normally, from where the tower is then', async () => {
+  it('the next drag after the text-size change works normally, from where the tower is then', async () => {
     const c = await mount()
-    await edgeTowerAtLarger(c)
+    await edgeTowerAt130(c)
     await down(c)
     await moveTo(c, -30)
-    await pick(c, 'large') // larger → large from the origin { x: 1396, w: 380 }: w 437
+    await pick(c, 115) // 130 → 115 from the origin { x: 1396, w: 380 }: w 437
     await up()
     expect(value(c, 'x')).toBe(1396)
 
@@ -169,11 +172,13 @@ describe('a text-size preset change ends a live drag (rule 41d)', () => {
     const tower = (await exported(c)).widgets.tower
     expect(tower.x).toBe(1370)
     expect(tower.w).toBe(437)
-    expect(tower.textScaleOrigin).toEqual({ x: 1370, w: 380 })
+    expect(tower.textScaleOrigin).toEqual({ x: 1370, y: 24, w: 380, h: 900 })
   })
 })
 
 describe('a profile load ends a live drag (rule 41d)', () => {
+  // An older profile: the preset string and the { x, w } origin normalize to 115 and
+  // { x, y, w, h } on load (rules 39, 41b).
   const LOADED = {
     configVersion: '1',
     name: 'pit-wall',
@@ -209,14 +214,14 @@ describe('a profile load ends a live drag (rule 41d)', () => {
     expect(tower.y).toBe(200)
     expect(tower.w).toBe(437)
     expect(tower.h).toBe(600)
-    expect(tower.textScale).toBe('large')
-    expect(tower.textScaleOrigin).toEqual({ x: 100, w: 380 })
+    expect(tower.textScale).toBe(115)
+    expect(tower.textScaleOrigin).toEqual({ x: 100, y: 200, w: 380, h: 600 })
   }
 
   it('a load that finishes while the pointer is held: later steps never write the old geometry onto the loaded widget', async () => {
     const c = await mountWithProfile()
     const finish = deferredProfile()
-    await edgeTowerAtLarger(c)
+    await edgeTowerAt130(c)
     await down(c)
     await moveTo(c, -30)
     expect(value(c, 'x')).toBe(1396)
@@ -237,7 +242,7 @@ describe('a profile load ends a live drag (rule 41d)', () => {
   it('a drag started after the load was requested ends when the profile arrives', async () => {
     const c = await mountWithProfile()
     const finish = deferredProfile()
-    await edgeTowerAtLarger(c)
+    await edgeTowerAt130(c)
     await requestLoad(c) // still loading
     await down(c)
     await moveTo(c, -30)
@@ -308,7 +313,7 @@ describe('pointercancel ends a drag exactly as pointerup does (rule 41d)', () =>
 
   it('keeps the last step\'s geometry and origin; later pointer movement changes nothing', async () => {
     const c = await mount()
-    await edgeTowerAtLarger(c)
+    await edgeTowerAt130(c)
     await down(c)
     await moveTo(c, -30)
     await cancel()
@@ -319,12 +324,12 @@ describe('pointercancel ends a drag exactly as pointerup does (rule 41d)', () =>
 
     const tower = (await exported(c)).widgets.tower
     expect(tower.x).toBe(1396)
-    expect(tower.textScaleOrigin).toEqual({ x: 1396, w: 380 })
+    expect(tower.textScaleOrigin).toEqual({ x: 1396, y: 24, w: 380, h: 900 })
   })
 
   it('a cancelled gesture and the next one are two edits: away, cancel, back moves the origin to 1426', async () => {
     const c = await mount()
-    await edgeTowerAtLarger(c)
+    await edgeTowerAt130(c)
     await down(c)
     await moveTo(c, -12)
     await cancel()
@@ -336,14 +341,14 @@ describe('pointercancel ends a drag exactly as pointerup does (rule 41d)', () =>
 
     const tower = (await exported(c)).widgets.tower
     expect(tower.x).toBe(1426)
-    expect(tower.textScaleOrigin).toEqual({ x: 1426, w: 380 })
+    expect(tower.textScaleOrigin).toEqual({ x: 1426, y: 24, w: 380, h: 900 })
   })
 
   it('the window drag listeners live only while a drag is live, whatever ends it, and never outlive unmount', async () => {
     // Guards the how/ mechanism (config-editor.md: four listeners added per drag, removed by
     // endDrag and by unmount), not a rule 41d behaviour. A leaked window listener has no DOM
     // trace, so this counts live ones of each type. A version that only cleared `drag` at a
-    // preset change or a load would leave all four behind, so both of those end a drag here too.
+    // text-size change or a load would leave all four behind, so both of those end a drag here too.
     const TYPES = ['pointermove', 'pointerup', 'pointercancel', 'blur']
     const live = Object.fromEntries(TYPES.map((t) => [t, new Set()]))
     const add = window.addEventListener.bind(window)
@@ -387,8 +392,8 @@ describe('pointercancel ends a drag exactly as pointerup does (rule 41d)', () =>
 
     await down(c)
     expect(counts()).toEqual(ALL)
-    await pick(c, 'large')
-    expect(counts(), 'drag listeners left on window after a preset change').toEqual(NONE)
+    await pick(c, 115)
+    expect(counts(), 'drag listeners left on window after a text-size change').toEqual(NONE)
 
     await down(c)
     expect(counts()).toEqual(ALL)

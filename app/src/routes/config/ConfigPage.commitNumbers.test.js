@@ -71,6 +71,12 @@ async function typeKeys(el, text) {
   }
 }
 
+/** Move the tower's text-size slider to `size`: a slider applies on `input` (rule 40). */
+async function textSize(c, size) {
+  await fireEvent.input(field(c, 'text-scale-tower'), { target: { value: String(size) } })
+  await tick()
+}
+
 async function commit(el) {
   await fireEvent.change(el)
   await tick()
@@ -331,8 +337,7 @@ describe('config editor: typed number fields apply on commit', () => {
   it('at a bigger text size, keystrokes in w never move x; the commit moves the origin once', async () => {
     const { container } = render(ConfigPage)
     await settle()
-    await fireEvent.change(field(container, 'text-scale-tower'), { target: { value: 'large' } })
-    await tick()
+    await textSize(container, 115)
     const w = field(container, 'w-tower')
     const x = field(container, 'x-tower')
     expect(w.value).toBe('460')
@@ -346,14 +351,42 @@ describe('config editor: typed number fields apply on commit', () => {
     let tower = (await saved(container)).widgets.tower
     expect(tower.x).toBe(24)
     expect(tower.w).toBe(500)
-    expect(tower.textScaleOrigin).toEqual({ x: 24, w: 435 }) // round(500 / 1.15)
+    expect(tower.textScaleOrigin).toEqual({ x: 24, y: 24, w: 435, h: 900 }) // round(500 / 1.15)
 
-    // Back to normal lands at the committed geometry, not at anything typed on the way.
-    await fireEvent.change(field(container, 'text-scale-tower'), { target: { value: 'normal' } })
-    await tick()
+    // Back to 100 lands at the committed geometry, not at anything typed on the way.
+    await textSize(container, 100)
     tower = (await saved(container)).widgets.tower
     expect(tower.x).toBe(24)
     expect(tower.w).toBe(435)
+  })
+
+  it('at 200, keystrokes in h and y never move the origin; each commit moves its own part once (rule 44c)', async () => {
+    const { container } = render(ConfigPage)
+    await settle()
+    await textSize(container, 200) // the default tower: 800 × 1080 at y 0; origin { 24, 24, 400, 900 }
+    const h = field(container, 'h-tower')
+    const y = field(container, 'y-tower')
+    expect(h.value).toBe('1080')
+
+    await typeKeys(h, '1000')
+    let tower = (await saved(container)).widgets.tower
+    expect(tower.h, 'an uncommitted h keystroke reached the config').toBe(1080)
+    expect(tower.textScaleOrigin, 'an uncommitted h keystroke moved the origin').toEqual({ x: 24, y: 24, w: 400, h: 900 })
+
+    await commit(h)
+    await typeKeys(y, '50')
+    tower = (await saved(container)).widgets.tower
+    expect(tower.h).toBe(1000)
+    expect(tower.textScaleOrigin).toEqual({ x: 24, y: 24, w: 400, h: 650 }) // round(1000 × 1.3 ÷ 2)
+
+    await commit(y)
+    tower = (await saved(container)).widgets.tower
+    expect(tower.y).toBe(50)
+    expect(tower.textScaleOrigin).toEqual({ x: 24, y: 50, w: 400, h: 650 })
+
+    await textSize(container, 100)
+    tower = (await saved(container)).widgets.tower
+    expect([tower.x, tower.y, tower.w, tower.h]).toEqual([24, 50, 400, 650])
   })
 
   it('Enter commits on its own keydown, with no change event; Shift+Enter too; not mid-IME', async () => {
@@ -390,10 +423,10 @@ describe('config editor: typed number fields apply on commit', () => {
   it('Enter then change then blur is one commit: one rule 41a edit at a bigger text size', async () => {
     const { container } = render(ConfigPage)
     await settle()
-    await fireEvent.change(field(container, 'text-scale-tower'), { target: { value: 'large' } })
-    await tick()
+    await textSize(container, 115)
     const w = field(container, 'w-tower')
     const x = field(container, 'x-tower')
+    expect(w.value, 'the text-size slider did not apply 115').toBe('460')
 
     await typeKeys(w, '500')
     expect(slot(container).style.width, 'w applied before Enter').toBe('460px')
@@ -411,12 +444,11 @@ describe('config editor: typed number fields apply on commit', () => {
     let tower = (await saved(container)).widgets.tower
     expect(tower.w).toBe(500)
     expect(tower.x).toBe(100)
-    expect(tower.textScaleOrigin).toEqual({ x: 100, w: 435 }) // round(500 / 1.15)
+    expect(tower.textScaleOrigin).toEqual({ x: 100, y: 24, w: 435, h: 900 }) // round(500 / 1.15)
     expect(w.value).toBe('500')
     expect(x.value).toBe('100')
 
-    await fireEvent.change(field(container, 'text-scale-tower'), { target: { value: 'normal' } })
-    await tick()
+    await textSize(container, 100)
     tower = (await saved(container)).widgets.tower
     expect(tower.x).toBe(100)
     expect(tower.w).toBe(435)

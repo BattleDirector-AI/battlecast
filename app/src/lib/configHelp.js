@@ -124,10 +124,10 @@ export const FIELD_HELP = Object.freeze({
     'Hide the battle box while your producer shows a replay. The box comes back when the replay ' +
     'ends. Off by default: the box then stays up during a replay and shows the live gaps.',
   textScale:
-    'Make this widget’s text bigger: normal, large (115%) or larger (130%). Picking a size also ' +
-    'widens the widget by the same amount, so its columns keep their room — check it still fits ' +
-    'beside its neighbours. Choosing normal again shrinks it back (a widget pushed against the ' +
-    'canvas edge may need nudging back into place).',
+    'Make this widget’s text bigger, from 100% to 200%. A bigger size also makes the widget ' +
+    'wider by the same amount, so its columns keep their room. Above 130% it makes the widget ' +
+    'taller too, so its rows fit the text. The widget can move to stay on the canvas — check it ' +
+    'still fits beside its neighbours. Going back to 100% puts it back where it was.',
   plateAlpha:
     'How solid the dark panel behind this widget looks. Turn it down to let busy footage show ' +
     'through — the names, numbers, bars and outlines drawn on top stay at full strength either ' +

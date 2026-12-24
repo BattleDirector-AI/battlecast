@@ -83,7 +83,7 @@ Decision record: `docs/decisions/0001-overlay-config-and-asset-persistence.md`; 
     |---|---|---|
     | `visible`, `x/y/w/h/z` | all | geometry + visibility |
     | `plateAlpha` | plated widgets | background-plate opacity (0.82 default; the plate only, not text/borders) |
-    | `textScale` | text-rendering widgets (all but logos) | `normal` / `large` / `larger` text size preset (rules 39–41) |
+    | `textScale` | text-rendering widgets (all but logos) | text size in percent, 100 to 200 in steps of 5 (rules 39–41) |
     | `hideWhenIdle` | supporting widgets (battle, logos, driver, qualifying) | auto-hide when idle |
     | `idleGraceSeconds` | battle | exit grace before an ended battle goes idle (rule 36) |
     | `hideDuringReplay` | battle | hide the battle box while `mode` is a replay (rule 72, `widgets.md` rule 122). Only the `battle` widget carries it |
@@ -434,81 +434,137 @@ reads it. Decision record:
 
 ### Per-widget text size
 
-39. **`textScale`** is a per-widget text-size preset: `normal` (×1.00, the default), `large`
-    (×1.15), or `larger` (×1.30). Normalization keeps one of those three strings and replaces
-    anything else with `normal`. In `/all`, a widget whose preset is not `normal` has every
-    type-size token (`--bc-size-*`, `app/src/design/tokens/typography.css`) redeclared on its slot
-    at the token's base value times the factor, so all of that widget's text grows together and no
-    other widget's text changes. The preset changes text size only: spacing, row heights, the
-    plate, and the widget's configured geometry are untouched, and `normal` renders exactly as a
-    profile without the knob. Like `plateAlpha`, it is applied by `/all` only; standalone routes
-    render at `normal` size.
-40. **The editor exposes it in the widget row** (rule 14) as a select of the three presets.
-    Each text-rendering widget has the select: `tower`, `battle`, `driver`, `qualifying`,
-    `racecontrol`, `onboard`, `updates`, `info`, `weather` and `replay`. `logos` renders no text
-    and gets no control. The select has help copy (rule 16), and the coverage tests require it
-    (rule 19). As for `plateAlpha` (rule 24), the editor never changes a stored value when it does
-    not show the control.
-41. **Changing the preset in the editor widens the widget from its `normal` geometry.** When a
-    widget leaves `normal`, the editor records its `normal` `x` and `w` on the widget as
-    `textScaleOrigin: { x, w }`. At a bigger preset the widget's `x` is the origin's `x` and its
-    `w` is the origin's `w` × the factor, rounded to a whole pixel — the default tower goes 400 →
-    460 at `large` → 520 at `larger` — always computed from the origin, never from the previous
-    preset's width, so no rounding drift builds up. The editor's usual keep-on-canvas clamp then
-    applies (it may move `x` left or cap `w` at the canvas width). Returning to `normal` restores
-    the origin's `x` and `w` exactly, whatever the clamp did at the bigger preset, and removes
-    `textScaleOrigin`; only if the canvas itself has since shrunk does the keep-on-canvas clamp
-    adjust the restored geometry. `y` and `h` are never changed by a preset.
-41a. **Editing geometry at a bigger preset moves the origin with it.** While a widget is off
-    `normal`, an editor change the broadcaster makes to its `x` (dragging or typing) sets the
-    origin's `x` to the new `x`, and a change to its `w` (resizing or typing) sets the origin's `w`
-    to the new `w` ÷ the factor, rounded, so going back to `normal` lands where the broadcaster put
-    it. Each part moves only when that part is the one being changed: a vertical-only drag, a
-    zero-pixel drag, a height-only resize, or an `x` the keep-on-canvas clamp moved in answer to a
-    new `w` leaves the origin's other part untouched.
-41b. **The origin is editor bookkeeping.** `textScaleOrigin` is saved with the profile so a
-    reload keeps the round trip exact. Normalization keeps it only on a text-rendering widget
-    (rule 40's list; never on `logos` or a widget key it does not know) whose preset is not
-    `normal`, as `{ x, w }` and nothing else, and only when both `x` and `w` are valid; otherwise
-    it drops the whole origin. A part is valid when it is a valid number as rule 6 defines it (the
-    same conversion a widget's own geometry gets), and a string part is stored as that number:
-    `{ x: '1500', w: ' 380 ' }` becomes `{ x: 1500, w: 380 }`. Rendering never reads
-    it: a widget renders at its stored `x` and `w`, so a hand-set `w` renders at exactly that `w`
-    whatever its preset. Decision record: `docs/decisions/0015-per-widget-text-size.md`.
-41c. **A preview drag or resize is one edit, from where it began to where it is now.** Rule 41a
-    compares the widget's geometry at each pointer step with its geometry when the pointer went
-    down, never with the previous step, and starts from the origin the widget had at that moment.
-    So a drag that leaves and comes back to where it started — horizontally, or a resize back to
-    its starting `w` — ends with the origin it began with, and returning to `normal` lands exactly
-    where it would have without the drag; a drag that ends somewhere else moves the origin as one
-    rule 41a edit from the drag's start to its end, whatever path the pointer took in between.
-    Releasing the pointer ends the edit: the next drag compares with where that one finished.
-41d. **A drag ends on release, on cancel, when no button is held, when the window loses focus, on a preset change, and when the config is replaced.**
-    A preview drag or resize is live from the pointer going down on a handle until the first of:
-    - the pointer is released (`pointerup`);
-    - the browser cancels the pointer (`pointercancel` — a touch or pen gesture the browser takes
-      over, for example), which ends the drag exactly as a release does: the widget keeps the
-      geometry and origin of the last pointer step;
-    - the drag's own pointer moves with no button held (its release or cancel never arrived, for
-      example because it happened outside the window), which ends the drag exactly as a cancel
-      does: the widget keeps the geometry and origin of the last pointer step, and that unpressed
-      move places nothing;
-    - the window loses focus (`blur`), which ends the drag exactly as a cancel does. This includes
-      a drag whose pointer is still held when focus is taken mid-drag, by alt-tab or an OS
-      notification, for example: the held pointer then drives nothing until a fresh press;
-    - the broadcaster changes the text-size preset (rule 41) of any widget, the dragged one or
-      another;
-    - the editor's whole config is replaced, as a profile load does when the loaded profile
-      arrives, whether the drag began before the load was requested or while it was in flight. A
-      load that fails or finds no profile replaces nothing and leaves a live drag live.
+39. **`textScale`** is the text size of one widget, in percent. It is a whole number from 100 to
+    200, in steps of 5. The default is 100. Normalization changes the stored value as follows:
+    - A valid number as rule 6 says goes to the nearest step of 5. This includes a string that
+      rule 6 converts to a valid number. A
+      value halfway between two steps goes to the higher step. Then a value less than 100
+      becomes 100, and a value more than 200 becomes 200. For example, `'137'` becomes 135,
+      `137.5` becomes 140, `40` becomes 100 and `250` becomes 200.
+    - The three older text sizes become numbers: `normal` becomes 100, `large` becomes 115 and
+      `larger` becomes 130.
+    - Any other value becomes 100. This includes `true`, `null`, an object and a string that is
+      not a number.
+39a. **`/all` makes the text and the rows of one widget bigger.** In this rule, the scale is
+    `textScale` ÷ 100. The row factor is the scale ÷ 1.3, but it is never less than 1. In `/all`,
+    the slot of a widget with a `textScale` other than 100 gets new values for two sets of tokens:
+    - Each type-size token (`--bc-size-*`, `app/src/design/tokens/typography.css`) is its base
+      value × the scale.
+    - Each row-height token (`--bc-row-standard`, `--bc-row-compact`, `--bc-row-grouped`,
+      `--bc-group-header` and `--bc-widget-header`, `app/src/design/tokens/spacing.css`) is its
+      base value × the row factor.
 
-    Once a drag has ended, pointer movement changes nothing until the pointer goes down on a handle
-    again, which starts a new drag (rule 41c) from the widget as it is then. So a preset change or a
-    profile load keeps exactly the geometry and `textScaleOrigin` it produced: no later pointer step
-    writes the drag-start geometry or origin over them. Any other edit leaves a live drag live, and
-    because the drag is one rule 41c edit from where it began, the next pointer step places the
-    dragged parts — `x` and `y` for a move, `w` and `h` for a resize — from the drag's start: a
-    value typed into one of them while the pointer is held is replaced.
+    Each value is rounded to 2 decimal places. For example, at 200 `--bc-size-name` is `44px` and
+    `--bc-row-standard` is `67.69px`. At 130 and less, the rows keep their base height. Above 130,
+    the rows get taller with the text. At 130 and less, the slot gets no row-height token values.
+    No other token changes: the spacing, the plate and the
+    geometry of the widget stay the same. The tokens of the other widgets do not change. At 100,
+    the slot gets no token values, so the widget is the same as in a profile without
+    `textScale`. As for `plateAlpha`, only `/all` uses `textScale`. Standalone routes show the
+    widget at 100.
+39b. **Text stays in its widget at all sizes.** Give a widget the geometry that rule 41 makes
+    from its 100 geometry. Then, at each value from 100 to 200, no text of the widget is cut off
+    by its row or its slot. Text that is cut off at 100 is the only exception. Decision record:
+    `docs/decisions/0043-text-size-slider.md`.
+40. **The editor shows `textScale` in the widget row** (rule 14) as a slider from 100 to 200, in
+    steps of 5. Next to the slider, the editor shows the value as a percent, for example `130%`.
+    These text-rendering widgets have the slider: `tower`, `battle`, `driver`, `qualifying`,
+    `racecontrol`, `onboard`, `updates`, `info`, `weather` and `replay`. `logos` shows no text and
+    has no slider. The slider has help copy (rule 16), and the coverage tests require it (rule
+    19). The help copy says these things:
+    - The range is from 100% to 200%.
+    - A bigger text size makes the widget wider.
+    - Above 130%, a bigger text size also makes the widget taller.
+    - The widget can move to stay on the canvas.
+
+    As for `plateAlpha` (rule 24), the editor does not change a stored value when it does not show
+    the control. While the broadcaster moves the slider, the editor applies each value at once
+    (rule 44a), and each value is one rule 41 change.
+41. **A change of text size in the editor resizes the widget from its 100 geometry.** When a
+    widget changes from 100 to a different value, the editor records its `x`, `y`, `w` and `h` on
+    the widget as `textScaleOrigin: { x, y, w, h }`. At a value other than 100, the editor sets
+    the geometry from that origin:
+    - `x` and `y` are the `x` and `y` of the origin.
+    - `w` is the `w` of the origin × the scale (rule 39a), rounded to a whole pixel.
+    - `h` is the `h` of the origin × the row factor (rule 39a), rounded to a whole pixel.
+
+    A widget can be at a value other than 100 with no origin, for example after a hand edit of
+    the profile. Then the editor first makes an origin from the stored geometry: `x`, `y`, `w` ÷
+    the scale and `h` ÷ the row factor, rounded.
+    The editor always calculates from the origin, and never from the previous value. Thus
+    rounding errors do not add up. Then the usual keep-on-canvas clamp of the editor applies. It
+    can move `x` or `y`, and it can make `w` or `h` the size of the canvas. For example, the
+    default tower is 400 × 900 at `y` 24 on a 1920 × 1080 canvas. It is 460 × 900 at 115 and
+    520 × 900 at 130. At 200 the calculation gives 800 × 1385. The clamp then makes `h` 1080 and
+    moves `y` to 0. A return to
+    100 puts back the `x`, `y`, `w` and `h` of the origin exactly, and removes `textScaleOrigin`.
+    The clamp at the other size has no effect on this. The clamp changes the restored geometry
+    only when the canvas became smaller after the editor recorded the origin.
+41a. **A geometry edit at a size other than 100 moves the origin.** While a widget is not at 100,
+    the broadcaster can change its geometry by a drag or by typing. Each change moves the origin
+    as follows:
+    - A new `x` sets the `x` of the origin to the new `x`.
+    - A new `y` sets the `y` of the origin to the new `y`.
+    - A new `w` sets the `w` of the origin to the new `w` ÷ the scale, rounded.
+    - A new `h` sets the `h` of the origin to the new `h` ÷ the row factor, rounded.
+
+    The new value is the value that the editor stores after the keep-on-canvas clamp. A part of
+    the origin moves only when the broadcaster changes that part and the stored value changes.
+    When the clamp keeps the stored value the same, that part of the origin does not move. For example, a
+    vertical drag does not move the `x` of the origin. A drag of zero pixels moves no part. A
+    change of height only does not move the `w` of the origin. When the keep-on-canvas clamp
+    moves `x` because of a new `w`, the `x` of the origin does not move. When the clamp moves `y`
+    because of a new `h`, the `y` of the origin does not move.
+41b. **The origin is data for the editor only.** The profile keeps `textScaleOrigin` when the
+    broadcaster saves it, so the return to 100 is exact after a reload. Normalization keeps the
+    origin only on a widget from the list in rule 40 with a `textScale` other than 100. It never
+    keeps it on `logos` or on a widget key that it does not know. It keeps `x`, `y`, `w` and `h`,
+    and no other part. Each part is valid when it is a valid number as rule 6 says. Normalization
+    stores each part as a number, with the same conversion as the geometry of a widget. An origin
+    without `y` or `h` gets the `y` or `h` of the widget. For example, `{ x: '1500', w: ' 380 ' }`
+    on a widget with `y` 40 and `h` 600 becomes `{ x: 1500, y: 40, w: 380, h: 600 }`. When a part
+    is not valid, normalization removes the full origin. A missing `y` or `h` is not a part that
+    is not valid. A `y` or `h` with the value `null` is not missing, and it is not valid. The renderer never reads the origin. A widget shows at its stored `x`, `y`, `w`
+    and `h`, at all values of `textScale`. Decision records:
+    `docs/decisions/0015-per-widget-text-size.md` and `docs/decisions/0043-text-size-slider.md`.
+41c. **A preview drag or resize is one edit, from its start to the current pointer position.**
+    Rule 41a compares the geometry at each pointer step with the geometry when the pointer went
+    down. It never compares with the previous step. It starts from the origin that the widget had
+    when the pointer went down. Thus a drag that goes back to its start ends with the origin that
+    it had at the start. This is also true for a resize that goes back to its start size. After
+    such a drag, a return to 100 puts the widget where it was before the drag. A drag that ends at
+    a different position is one rule 41a edit, from the start of the drag to its end. The path of
+    the pointer between these two points has no effect. A release of the pointer ends the edit.
+    The next drag compares with the position where that drag ended.
+41d. **A drag ends on release, on cancel, when no button is held, when the window loses focus,
+    on a change of text size, and when the config is replaced.** A preview drag or resize starts
+    when the pointer goes down on a handle. It stays live until the first of these events:
+    - The broadcaster releases the pointer (`pointerup`).
+    - The browser cancels the pointer (`pointercancel`). For example, the browser can take a touch
+      or pen gesture. A cancel ends the drag as a release does. The widget keeps the geometry and
+      the origin of the last pointer step.
+    - The pointer of the drag moves with no button held. For example, the release or the cancel
+      can occur outside the window and not arrive. This ends the drag as a cancel does. The widget
+      keeps the geometry and the origin of the last pointer step. The move without a button
+      changes no geometry.
+    - The window loses focus (`blur`). This ends the drag as a cancel does. This is also true when
+      the pointer is still held, for example after alt-tab or a notification from the operating
+      system. The held pointer then changes nothing until the broadcaster presses it again.
+    - The broadcaster changes the text size (rule 41) of a widget. This can be the dragged widget
+      or a different widget.
+    - The editor replaces its full config, as a profile load does when the loaded profile
+      arrives. This is true when the drag started before the load request and when it started
+      during the load. A load that fails or finds no profile replaces nothing, and the drag stays
+      live.
+
+    After a drag ends, a pointer movement changes nothing. A new drag (rule 41c) starts only when
+    the pointer goes down on a handle again. It starts from the widget as it is then. Thus a
+    change of text size or a profile load keeps the geometry and the `textScaleOrigin` that it
+    made. No later pointer step writes the geometry or the origin of the drag start over them. All
+    other edits do not end a live drag. The drag is one rule 41c edit from its start. Thus the
+    next pointer step sets the dragged parts from the drag start. For a move, these parts are `x`
+    and `y`. For a resize, they are `w` and `h`. When the broadcaster types a value in one of
+    these parts while the pointer is held, the next pointer step replaces it.
 41e. **A drag follows the one pointer that started it.** A preview drag or resize belongs to the
     pointer (by `pointerId`) whose press on a handle started it. Only that pointer's movement
     places the widget, and a release or cancel ends the drag (rule 41d) only when it is that
@@ -546,14 +602,18 @@ reads it. Decision record:
     moves focus off the field, so a value still being typed is committed before it is saved. Typing
     `1900` into `w` and backspacing to `190` before committing applies `w = 190`, and the
     keep-on-canvas clamp never sees `1900`, so `x` does not move.
-44a. **Steps and sliders apply at once.** A step taken with a number field's spinner buttons or its
-    Up/Down arrow keys is a commit, and each step applies as it is taken, in every browser the
-    editor runs in — whether or not that browser fires `change` for a keyboard step. Typing after a
-    step is ordinary typing again. The plate-opacity slider (rule 23) is not a typed field: it
-    applies continuously while it moves. `maxRows` is a text field that applies on commit with its
-    own blank handling (rule 12); the profile name, the producer URL, the class-color fields and
-    the info lines inputs are not number fields, and rule 44 does not cover them (an info line
-    commits as rule 53 says).
+44a. **Steps and sliders apply at once.** A step with the spinner buttons of a number field is a
+    commit. A step with the Up or Down arrow key is also a commit. Each step applies when the
+    broadcaster makes it. This is true in all browsers that the editor runs in, also when a
+    browser does not send `change` for a step with a key. Typing after a step is usual typing
+    again. The plate-opacity slider (rule 23) and the text-size slider (rule 40) are not typed
+    fields. Each slider applies its value continuously while it moves. `maxRows` is a text field.
+    It applies on commit, and it has its own rule for a blank value (rule 12). These inputs are
+    not number fields, and rule 44 does not apply to them:
+    - the profile name,
+    - the producer URL,
+    - the class-color fields,
+    - the info lines. An info line commits as rule 53 says.
 44b. **A commit is clamped or refused, never reset to a default, and the field then shows what is
     stored.** A committed number that the knob's normalization would **clamp** is stored clamped:
     the keep-on-canvas clamp for `x`/`y`/`w`/`h` (at least 16 px, inside the canvas), `[0, 30]` for
@@ -568,12 +628,13 @@ reads it. Decision record:
     default) and the field shows it again. **Escape** discards the
     uncommitted text: the field shows the stored value again, nothing is written, and leaving the
     field afterwards commits nothing.
-44c. **A commit is one rule 41a edit.** At a bigger text preset, a typed `x` or `w` moves
-    `textScaleOrigin` only when it is committed, comparing the committed value with the value
-    stored before the commit. Uncommitted keystrokes never move the origin, the stored `x` or the
-    stored `w`, and a blank or Escaped field moves nothing. An Enter followed by a `change` or blur
-    is one commit and so one rule 41a edit, never two. Rule 44b applies to every commit alike: an
-    Enter on a blank or refused value keeps the stored value, exactly as leaving the field does.
+44c. **A commit is one rule 41a edit.** At a text size other than 100, a typed `x`, `y`, `w` or
+    `h` moves `textScaleOrigin` only when the broadcaster commits it. Rule 41a then compares the
+    committed value with the value stored before the commit. A keystroke that is not committed
+    never moves the origin or the stored geometry. A blank field or a field that the broadcaster
+    cancels with Escape moves nothing. An Enter and then a `change` or a blur is one commit, and
+    thus one rule 41a edit. Rule 44b applies to all commits. An Enter on a blank or refused value
+    keeps the stored value, as a blur does.
 
 ### Driver name style
 
@@ -596,23 +657,30 @@ reads it. Decision record:
     geometry, and `configVersion` stays `"1"` (rule 2). Decision records:
     `docs/decisions/0018-tower-driver-name-style.md`,
     `docs/decisions/0038-profile-wide-driver-name-style.md`.
-43. **The editor exposes it once for the whole overlay**, as part of rule 14's control surface:
-    a select labelled **driver names** (`data-testid="name-style"`), in no widget row, with
-    exactly two options, `short` and `full` in that order, showing the current value. No widget
-    row has a name-style control. Choosing an option writes that value to `theme.nameStyle`, the
-    live preview re-renders every widget with it, and Save writes it into the profile. It changes
-    no geometry and no other setting, `theme.classColors`, `theme.classTags` and `theme.preset`
-    included: unlike a text-size preset (rule 41), the editor never alters `x`, `w` or any other
-    field when the style changes. Per rule 16 it carries help copy behind an ⓘ
-    (`data-testid="help-name-style"`), which says that the setting applies to the driver names in
-    every widget; that `short` shows a code such as `E.JAC` and keeps widgets at their set size;
-    and that `full` shows the initial and last name such as `E. Jacobs`, never cuts a name short,
-    and makes widgets grow wider than their set width to fit a long name, past their box and
-    over their neighbours, and past the edge of the canvas or the Browser Source (rule 21: growth
-    past the box would otherwise look like a bug). Per rule 19 the coverage tests require it. In
-    either style the preview's drag-and-resize boxes show each widget's stored `x` and `w`; a
-    widget grown wider than its `w` (`widgets.md` rules 48, 114–116) draws past its box, and
-    dragging or resizing edits `x` and `w` only.
+43. **The editor shows the name style once for the full overlay**, as part of the controls of
+    rule 14. The control is a select with the label **driver names** (`data-testid="name-style"`).
+    It is not in a widget row, and no widget row has a name-style control. The select has two
+    options, `short` and `full`, in that order. It shows the current value. When the broadcaster
+    selects an option, the editor writes that value to `theme.nameStyle`. The live preview then
+    shows all widgets with it, and Save writes it into the profile. The name style changes no
+    geometry and no other setting. This includes `theme.classColors`, `theme.classTags` and
+    `theme.preset`. A change of text size (rule 41) changes the geometry, but a change of name
+    style does not change `x`, `w` or a different field.
+
+    As rule 16 says, the select has help copy behind an ⓘ (`data-testid="help-name-style"`). The
+    help copy says these things:
+    - The setting applies to the driver names in all widgets.
+    - `short` shows a code, for example `E.JAC`, and the widgets keep their set size.
+    - `full` shows the initial and the last name, for example `E. Jacobs`. It never cuts a name
+      short.
+    - With `full`, a widget becomes wider than its set width to show a long name. It can go past
+      its box, over the widgets near it, and past the edge of the canvas or the Browser Source.
+      Without this note, such growth can look like a bug (rule 21).
+
+    As rule 19 says, the coverage tests require this help copy. With each style, the drag and
+    resize boxes of the preview show the stored `x` and `w` of each widget. A widget can be wider
+    than its `w` (`widgets.md` rules 48 and 114–116). Then it shows past its box. A drag or a
+    resize changes only `x` and `w`.
 
 ### Class color overrides
 

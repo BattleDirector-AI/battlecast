@@ -2,11 +2,11 @@ import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest'
 import { render, cleanup, fireEvent } from '@testing-library/svelte'
 import { tick } from 'svelte'
 
-/* A preview drag or resize at a bigger text preset is ONE edit (overlay-config.md rule 41c):
- * the remembered `normal` geometry (`textScaleOrigin`) is moved by comparing the widget with
+/* A preview drag or resize at a text size other than 100 is ONE edit (overlay-config.md rule 41c):
+ * the remembered 100 geometry (`textScaleOrigin`) is moved by comparing the widget with
  * where the drag began, not with the previous pointermove, so a drag that comes back to its
  * start leaves the origin as it was. Driven through real pointer events on the preview handles;
- * the outcome is read from the x/w inputs after returning the widget to `normal`. */
+ * the outcome is read from the x/w inputs after returning the widget to 100. */
 vi.mock('../../lib/configApi.js', () => ({
   serverAvailable: vi.fn(async () => true),
   listProfiles: vi.fn(async () => []),
@@ -45,8 +45,11 @@ async function type(c, field, v) {
   await tick()
 }
 
-async function pick(c, preset) {
-  await fireEvent.change(c.querySelector('[data-testid="text-scale-tower"]'), { target: { value: preset } })
+/** Move the tower's text-size slider to `size` (one `input`, rule 40). */
+async function pick(c, size) {
+  const slider = c.querySelector('[data-testid="text-scale-tower"]')
+  expect(slider, 'no text-size slider for the tower').toBeTruthy()
+  await fireEvent.input(slider, { target: { value: String(size) } })
   await tick()
 }
 
@@ -74,34 +77,34 @@ async function drag(c, target, steps) {
 const moveHandle = (c) => c.querySelector('[data-testid="handle-tower"]')
 const resizeHandle = (c) => c.querySelector('[data-testid="resize-tower"]')
 
-/** The tower at x 1500, w 380, then `larger`: 494 wide, kept on canvas at x 1426. */
-async function edgeTowerAtLarger() {
+/** The tower at x 1500, w 380, then 130: 494 wide, kept on canvas at x 1426. */
+async function edgeTowerAt130() {
   const { container } = render(ConfigPage)
   await settle()
   await type(container, 'x', 1500)
   await type(container, 'w', 380)
-  await pick(container, 'larger')
+  await pick(container, 130)
   expect(value(container, 'x')).toBe(1426)
   expect(value(container, 'w')).toBe(494)
   return container
 }
 
-describe('a preview drag at a bigger preset is one edit (rule 41c)', () => {
-  it('dragging away and back in one drag keeps the origin: normal lands at x 1500', async () => {
-    const c = await edgeTowerAtLarger()
+describe('a preview drag away from 100 is one edit (rule 41c)', () => {
+  it('dragging away and back in one drag keeps the origin: 100 lands at x 1500', async () => {
+    const c = await edgeTowerAt130()
     await drag(c, moveHandle(c), [[-10, 0], [-20, 0], [-10, 0], [0, 0]])
     expect(value(c, 'x')).toBe(1426)
-    await pick(c, 'normal')
+    await pick(c, 100)
     expect(value(c, 'x')).toBe(1500)
     expect(value(c, 'w')).toBe(380)
   })
 
   it('away and back horizontally with a vertical move still keeps the origin x', async () => {
-    const c = await edgeTowerAtLarger()
+    const c = await edgeTowerAt130()
     const y0 = value(c, 'y')
     await drag(c, moveHandle(c), [[-30, 10], [0, 20]])
     expect(value(c, 'y')).toBe(y0 + 20)
-    await pick(c, 'normal')
+    await pick(c, 100)
     expect(value(c, 'x')).toBe(1500)
     expect(value(c, 'y')).toBe(y0 + 20)
   })
@@ -111,28 +114,58 @@ describe('a preview drag at a bigger preset is one edit (rule 41c)', () => {
     await settle()
     await type(c, 'x', 0)
     await type(c, 'w', 1600)
-    await pick(c, 'larger') // 2080, capped at the 1920 canvas
+    await pick(c, 130) // 2080, capped at the 1920 canvas
     expect(value(c, 'w')).toBe(1920)
     await drag(c, resizeHandle(c), [[-12, 0], [-40, 0], [0, 0]])
     expect(value(c, 'w')).toBe(1920)
-    await pick(c, 'normal')
+    await pick(c, 100)
     expect(value(c, 'w')).toBe(1600)
   })
 
   it('a drag that ends somewhere else moves the origin to where it ended', async () => {
-    const c = await edgeTowerAtLarger()
+    const c = await edgeTowerAt130()
     await drag(c, moveHandle(c), [[-12, 0], [-50, 0], [-30, 0]])
     expect(value(c, 'x')).toBe(1396)
-    await pick(c, 'normal')
+    await pick(c, 100)
     expect(value(c, 'x')).toBe(1396)
   })
 
   it('two separate drags are two edits: away, release, back, release moves the origin to 1426', async () => {
-    const c = await edgeTowerAtLarger()
+    const c = await edgeTowerAt130()
     await drag(c, moveHandle(c), [[-12, 0]])
     await drag(c, moveHandle(c), [[12, 0]])
     expect(value(c, 'x')).toBe(1426)
-    await pick(c, 'normal')
+    await pick(c, 100)
     expect(value(c, 'x')).toBe(1426)
+  })
+})
+
+describe('a preview resize of the height above 130 is one edit too (rules 41a, 41c)', () => {
+  /** The default tower at 200: 800 wide, h 1385 capped at 1080, y moved to 0; origin h 900, y 24. */
+  async function towerAt200() {
+    const { container } = render(ConfigPage)
+    await settle()
+    await pick(container, 200)
+    expect(value(container, 'h')).toBe(1080)
+    expect(value(container, 'y')).toBe(0)
+    return container
+  }
+
+  it('shorter and back in one drag keeps the origin height: 100 lands at 900 × y 24', async () => {
+    const c = await towerAt200()
+    await drag(c, resizeHandle(c), [[0, -40], [0, -100], [0, 0]])
+    expect(value(c, 'h')).toBe(1080)
+    await pick(c, 100)
+    expect(value(c, 'h')).toBe(900)
+    expect(value(c, 'y')).toBe(24)
+  })
+
+  it('a resize that ends shorter moves the origin height to h ÷ (2 ÷ 1.3)', async () => {
+    const c = await towerAt200()
+    await drag(c, resizeHandle(c), [[0, -40], [0, -100]])
+    expect(value(c, 'h')).toBe(980)
+    await pick(c, 100)
+    expect(value(c, 'h')).toBe(637) // round(980 × 1.3 ÷ 2)
+    expect(value(c, 'y')).toBe(24) // a resize moves no y of the origin
   })
 })

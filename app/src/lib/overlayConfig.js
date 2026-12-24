@@ -86,7 +86,7 @@ export const DEFAULT_CONFIG = Object.freeze({
       waitForLowerThird: true,
       driverInfo: { ...ONBOARD_DEFAULTS.driverInfo },
       towerMetrics: { interval: true, pit: false, tire: false, fuel: false, lapFlash: true },
-      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 'normal',
+      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 100,
       cycle: { enabled: true, perPageSeconds: 8, pinTop: 3, pinScope: 'overall', pinSubject: true },
     },
     battle: {
@@ -97,7 +97,7 @@ export const DEFAULT_CONFIG = Object.freeze({
       waitForLowerThird: true,
       driverInfo: { ...ONBOARD_DEFAULTS.driverInfo },
       towerMetrics: { interval: true, pit: false, tire: false, fuel: false, lapFlash: true },
-      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 'normal',
+      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 100,
       hideDuringReplay: false,
       cycle: { enabled: true, perPageSeconds: 8, pinTop: 3, pinScope: 'overall', pinSubject: true },
     },
@@ -109,7 +109,7 @@ export const DEFAULT_CONFIG = Object.freeze({
       waitForLowerThird: true,
       driverInfo: { ...ONBOARD_DEFAULTS.driverInfo },
       towerMetrics: { interval: true, pit: false, tire: false, fuel: false, lapFlash: true },
-      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 'normal',
+      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 100,
       cycle: { enabled: true, perPageSeconds: 8, pinTop: 3, pinScope: 'overall', pinSubject: true },
     },
     // Driver lower-third (#21): a wide, short identity name-tag near the bottom of
@@ -123,7 +123,7 @@ export const DEFAULT_CONFIG = Object.freeze({
       waitForLowerThird: true,
       driverInfo: { ...ONBOARD_DEFAULTS.driverInfo },
       towerMetrics: { interval: true, pit: false, tire: false, fuel: false, lapFlash: true },
-      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 'normal',
+      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 100,
       cycle: { enabled: true, perPageSeconds: 8, pinTop: 3, pinScope: 'overall', pinSubject: true },
     },
     // Qualifying / sector lower-third (#22): a wide timing bar for the on-camera
@@ -139,7 +139,7 @@ export const DEFAULT_CONFIG = Object.freeze({
       waitForLowerThird: true,
       driverInfo: { ...ONBOARD_DEFAULTS.driverInfo },
       towerMetrics: { interval: true, pit: false, tire: false, fuel: false, lapFlash: true },
-      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 'normal',
+      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 100,
       cycle: { enabled: true, perPageSeconds: 8, pinTop: 3, pinScope: 'overall', pinSubject: true },
     },
     // Race Control — flag / FCY / Safety-Car status (#25): a top-of-canvas status
@@ -156,7 +156,7 @@ export const DEFAULT_CONFIG = Object.freeze({
       waitForLowerThird: true,
       driverInfo: { ...ONBOARD_DEFAULTS.driverInfo },
       towerMetrics: { interval: true, pit: false, tire: false, fuel: false, lapFlash: true },
-      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 'normal',
+      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 100,
       cycle: { enabled: true, perPageSeconds: 8, pinTop: 3, pinScope: 'overall', pinSubject: true },
     },
     // On-board HUD — the on-camera subject's live inputs (#26): a bottom-centre,
@@ -177,7 +177,7 @@ export const DEFAULT_CONFIG = Object.freeze({
       waitForLowerThird: true,
       driverInfo: { ...ONBOARD_DEFAULTS.driverInfo },
       towerMetrics: { interval: true, pit: false, tire: false, fuel: false, lapFlash: true },
-      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 'normal',
+      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 100,
       cycle: { enabled: true, perPageSeconds: 8, pinTop: 3, pinScope: 'overall', pinSubject: true },
     },
     // Race update box (#27, overlay-config rule 50): one producer race event at a time,
@@ -192,7 +192,7 @@ export const DEFAULT_CONFIG = Object.freeze({
       waitForLowerThird: true,
       driverInfo: { ...ONBOARD_DEFAULTS.driverInfo },
       towerMetrics: { interval: true, pit: false, tire: false, fuel: false, lapFlash: true },
-      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 'normal',
+      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 100,
       cycle: { enabled: true, perPageSeconds: 8, pinTop: 3, pinScope: 'overall', pinSubject: true },
     },
     // Info panel (#62, overlay-config rule 52): the event header and one rotating line,
@@ -207,7 +207,7 @@ export const DEFAULT_CONFIG = Object.freeze({
       waitForLowerThird: true,
       driverInfo: { ...ONBOARD_DEFAULTS.driverInfo },
       towerMetrics: { interval: true, pit: false, tire: false, fuel: false, lapFlash: true },
-      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 'normal',
+      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 100,
       lines: [], weatherCard: false,
       cycle: { enabled: true, perPageSeconds: 8, pinTop: 3, pinScope: 'overall', pinSubject: true },
     },
@@ -222,7 +222,7 @@ export const DEFAULT_CONFIG = Object.freeze({
       waitForLowerThird: true,
       driverInfo: { ...ONBOARD_DEFAULTS.driverInfo },
       towerMetrics: { interval: true, pit: false, tire: false, fuel: false, lapFlash: true },
-      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 'normal',
+      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 100,
       cycle: { enabled: true, perPageSeconds: 8, pinTop: 3, pinScope: 'overall', pinSubject: true },
     },
     // Replay badge (#60, overlay-config rule 70): `REPLAY` while the producer's `mode` is
@@ -236,7 +236,7 @@ export const DEFAULT_CONFIG = Object.freeze({
       waitForLowerThird: true,
       driverInfo: { ...ONBOARD_DEFAULTS.driverInfo },
       towerMetrics: { interval: true, pit: false, tire: false, fuel: false, lapFlash: true },
-      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 'normal',
+      maxRows: 'auto', plateAlpha: 0.82, idleGraceSeconds: 5, textScale: 100,
       cycle: { enabled: true, perPageSeconds: 8, pinTop: 3, pinScope: 'overall', pinSubject: true },
     },
   },
@@ -459,10 +459,12 @@ export const PLATE_WIDGET_KEYS = Object.freeze([
   'replay',
 ])
 
-/** Per-widget text size presets (overlay-config.md rules 39-41, ADR 0015): the factor
- *  every type-size token is scaled by. Exact-case keys; anything else is `normal`. */
-export const TEXT_SCALES = Object.freeze({ normal: 1, large: 1.15, larger: 1.3 })
-export const TEXT_SCALE_PRESETS = Object.freeze(Object.keys(TEXT_SCALES))
+/** Per-widget text size in percent (overlay-config.md rules 39-41, ADR 0043): a whole number
+ *  from 100 to 200 in steps of 5. The three older presets load as these numbers (exact case). */
+export const TEXT_SCALE_MIN = 100
+export const TEXT_SCALE_MAX = 200
+export const TEXT_SCALE_STEP = 5
+const TEXT_SCALE_LEGACY = Object.freeze({ normal: 100, large: 115, larger: 130 })
 
 /** Widgets that render text and so get a text-size control — every widget but `logos`. */
 export const TEXT_WIDGET_KEYS = Object.freeze([
@@ -484,9 +486,27 @@ export function rendersText(key) {
   return TEXT_WIDGET_KEYS.includes(key)
 }
 
-/** The factor for a (normalized) preset; 1 for anything unknown. */
-export function textScaleFactor(preset) {
-  return Object.prototype.hasOwnProperty.call(TEXT_SCALES, preset) ? TEXT_SCALES[preset] : 1
+/** Normalize a `textScale` (rule 39): a valid number (rule 6) goes to the nearest step of 5,
+ *  half-way up, then into 100..200; an older preset maps to its number; anything else is 100. */
+export function normalizeTextScale(value) {
+  if (typeof value === 'string' && Object.prototype.hasOwnProperty.call(TEXT_SCALE_LEGACY, value)) {
+    return TEXT_SCALE_LEGACY[value]
+  }
+  const n = finiteOrNull(value)
+  if (n === null) return TEXT_SCALE_MIN
+  const stepped = Math.round(n / TEXT_SCALE_STEP) * TEXT_SCALE_STEP
+  return Math.min(TEXT_SCALE_MAX, Math.max(TEXT_SCALE_MIN, stepped))
+}
+
+/** The scale for a normalized `textScale`: the percent ÷ 100 (rule 39a). */
+export function textScaleFactor(textScale) {
+  return normalizeTextScale(textScale) / 100
+}
+
+/** The row factor for a normalized `textScale`: the scale ÷ 1.3, never less than 1 (rule 39a).
+ *  Up to 130 the rows already fit the text (ADR 0043). */
+export function textRowFactor(textScale) {
+  return Math.max(1, textScaleFactor(textScale) / 1.3)
 }
 
 /** Whether a widget renders a background plate (so the config UI surfaces its
@@ -799,11 +819,8 @@ export function normalizeConfig(raw) {
         w.idleGraceSeconds,
         d.idleGraceSeconds ?? BATTLE_DEFAULTS.idleGraceSeconds,
       ),
-      // #188 per-widget text size preset — read by /all for the text-rendering widgets.
-      textScale:
-        typeof w.textScale === 'string' && Object.prototype.hasOwnProperty.call(TEXT_SCALES, w.textScale)
-          ? w.textScale
-          : d.textScale ?? 'normal',
+      // #188 / #480 per-widget text size in percent — read by /all for the text-rendering widgets.
+      textScale: normalizeTextScale(w.textScale),
     }
     // #62 the info panel's own lines (rule 52) — carried by the `info` widget only, unlike
     // every other knob, so no other widget gains a `lines` key.
@@ -816,14 +833,20 @@ export function normalizeConfig(raw) {
     if (key === 'battle') {
       normalizedWidgets[key].hideDuringReplay = typeof w.hideDuringReplay === 'boolean' ? w.hideDuringReplay : false
     }
-    // #215 editor bookkeeping (overlay-config.md rule 41b): the widget's `normal` x/w while it
-    // sits at a bigger preset. Kept only on a text widget off `normal`, with both parts finite
-    // numbers or non-blank numeric strings (stored as numbers); never rendered.
+    // #215 / #480 editor bookkeeping (overlay-config.md rule 41b): the widget's 100 geometry
+    // while it sits at another text size. Kept only on a text widget away from 100, with every
+    // part a valid number (rule 6, stored as a number); never rendered. An older { x, w } origin
+    // takes a missing y or h from the widget; a null part is not missing, so it is invalid.
     const origin = w.textScaleOrigin
-    if (rendersText(key) && normalizedWidgets[key].textScale !== 'normal' && origin && typeof origin === 'object') {
+    const nw = normalizedWidgets[key]
+    if (rendersText(key) && nw.textScale !== TEXT_SCALE_MIN && origin && typeof origin === 'object') {
       const x = finiteOrNull(origin.x)
+      const oy = origin.y === undefined ? nw.y : finiteOrNull(origin.y)
       const ow = finiteOrNull(origin.w)
-      if (x !== null && ow !== null) normalizedWidgets[key].textScaleOrigin = { x, w: ow }
+      const oh = origin.h === undefined ? nw.h : finiteOrNull(origin.h)
+      if (x !== null && oy !== null && ow !== null && oh !== null) {
+        nw.textScaleOrigin = { x, y: oy, w: ow, h: oh }
+      }
     }
   }
   out.widgets = normalizedWidgets
