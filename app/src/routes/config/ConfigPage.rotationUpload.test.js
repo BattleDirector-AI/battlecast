@@ -104,6 +104,27 @@ describe('config editor: logo rotation upload error paths', () => {
     expect(status(container)).toBe('Upload failed: rejected')
   })
 
+  // #471: a good upload replaces an older error on the status line.
+  it('a good upload after a failed one replaces the old error with the result', async () => {
+    vi.mocked(api.uploadLogo).mockRejectedValueOnce(new Error('disk full'))
+    const container = await mountEditor()
+    await chooseFiles(container, ['a.png'])
+    expect(status(container)).toBe('Upload failed: disk full')
+    vi.mocked(api.uploadLogo).mockResolvedValue({ name: 'b.png', url: '/logos/b.png' })
+    await chooseFiles(container, ['b.png'])
+    expect(status(container)).toBe('Uploaded "b.png".')
+  })
+
+  it('a good multi-file upload after a list refresh error reports the count', async () => {
+    vi.mocked(api.uploadLogo).mockImplementation(async (file) => ({ name: file.name, url: `/logos/${file.name}` }))
+    const container = await mountEditor()
+    vi.mocked(api.listLogos).mockRejectedValueOnce(new Error('server went away'))
+    await chooseFiles(container, ['a.png'])
+    expect(status(container)).toBe('Server error: server went away')
+    await chooseFiles(container, ['b.png', 'c.png'])
+    expect(status(container)).toBe('Uploaded 2 logos.')
+  })
+
   it('refreshes the server logo list after the uploads', async () => {
     vi.mocked(api.uploadLogo).mockResolvedValue({ name: 'a.png', url: '/logos/a.png' })
     const container = await mountEditor()

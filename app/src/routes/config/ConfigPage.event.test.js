@@ -254,6 +254,45 @@ describe('config editor: the series logo uses the logo store (rule 75)', () => {
     expect(container.textContent).toContain('too large')
   })
 
+  // #471: a good upload replaces an older error on the status line.
+  it('a good upload after a failed one replaces the old error with the result', async () => {
+    vi.mocked(api.uploadLogo).mockRejectedValueOnce(new Error('too large'))
+    const container = await mountEditor({ logos: SERVER_LOGOS })
+    section(container)
+    const input = q(container, 'event-logo-upload')
+    const choose = async (name) => {
+      Object.defineProperty(input, 'files', {
+        value: [new File(['x'], name, { type: 'image/png' })],
+        configurable: true,
+      })
+      await fireEvent.change(input)
+      await settle()
+    }
+    await choose('big.png')
+    expect(q(container, 'status').textContent).toBe('Upload failed: too large')
+    // The server's sanitized name, not the chosen file's name, is what the status line names.
+    vi.mocked(api.uploadLogo).mockResolvedValue({ name: 'small-1.png', url: '/logos/small-1.png' })
+    await choose('small.png')
+    expect(q(container, 'status').textContent).toBe('Uploaded "small-1.png".')
+    expect(q(container, 'event-logo').value).toBe('/logos/small-1.png')
+  })
+
+  it('a good upload whose list refresh fails reports the server error', async () => {
+    vi.mocked(api.uploadLogo).mockResolvedValue({ name: 'ok.png', url: '/logos/ok.png' })
+    const container = await mountEditor({ logos: SERVER_LOGOS })
+    section(container)
+    vi.mocked(api.listLogos).mockRejectedValue(new Error('server went away'))
+    const input = q(container, 'event-logo-upload')
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], 'ok.png', { type: 'image/png' })],
+      configurable: true,
+    })
+    await fireEvent.change(input)
+    await settle()
+    expect(q(container, 'status').textContent).toBe('Server error: server went away')
+    expect(q(container, 'event-logo').value).toBe('/logos/ok.png')
+  })
+
   it('with no companion server the upload is disabled and the select has no server images', async () => {
     // With no server the editor opens the default layout and loads no profile (rule 69), so
     // `slides.logo` is empty here: there is no path that seeds a stored logo without a server.
