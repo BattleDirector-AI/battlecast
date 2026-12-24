@@ -258,6 +258,23 @@ export const FIELD_HELP = Object.freeze({
     'Upload a series logo and use it on the Event slide. The image goes to the companion server ' +
     'with the other logos, so you can pick it again later. The upload does not add the image to ' +
     'the logo rotation.',
+  countdownSection:
+    'The Countdown slide: a full screen card with the series logo, the series name and a live ' +
+    'countdown to the race start. It is its own Browser Source: add /countdown?profile= followed ' +
+    "by this profile's name to OBS. It fills the screen on a solid board. The editor preview does " +
+    'not show it. The series name and the logo come from the Event section. With no race start ' +
+    'the slide shows no timer. At the start, the starting text replaces the timer, and it stays ' +
+    'while the start is in the past. Only a new race start removes it.',
+  countdownStart:
+    'The date and time the race starts, in the local time of the PC that runs the Browser ' +
+    'Source. The slide counts down to it from the clock, so a reload of the Browser Source does ' +
+    'not restart the countdown. A start in the past shows the starting text.',
+  countdownStartClear:
+    'Remove the race start. The slide then shows no timer and no starting text.',
+  countdownStartedText:
+    'The text the slide shows in place of the timer at the race start (e.g. "Lights out"). Up ' +
+    'to 80 characters. It applies when you press Enter or leave the field. Leave it empty for ' +
+    'the default, STARTING NOW.',
   logoPerSlot: 'How long each logo stays on screen before the next one takes its place.',
   logoOrder:
     '"sequential" plays the logos in the order listed above. "shuffle" mixes them up, so the same ' +

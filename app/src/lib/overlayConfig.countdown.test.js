@@ -8,6 +8,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { normalizeConfig, DEFAULT_CONFIG } from './overlayConfig.js'
+import { parseStart } from './countdown.js'
 
 const sl = (slides) => normalizeConfig({ slides }).slides
 
@@ -40,6 +41,12 @@ describe('slides.start (rule 73, step 5)', () => {
     expect(sl({ start: '2026-01-01T00:00' }).start).toBe('2026-01-01T00:00')
     expect(sl({ start: '2026-12-31T23:59' }).start).toBe('2026-12-31T23:59')
     expect(sl({ start: '2028-02-29T12:30' }).start, 'a leap day is a real date').toBe('2028-02-29T12:30')
+  })
+
+  it('keeps a start in the years 0 to 99 as that year, not as 1900 to 1999', () => {
+    expect(sl({ start: '0026-03-01T10:00' }).start).toBe('0026-03-01T10:00')
+    expect(sl({ start: '0000-02-29T00:00' }).start, 'year 0 is a leap year').toBe('0000-02-29T00:00')
+    expect(parseStart('0026-03-01T10:00').getFullYear()).toBe(26)
   })
 
   it('keeps a start in the past: normalization does not compare it with the clock', () => {
