@@ -549,8 +549,10 @@
       return
     }
     try {
-      const { url } = await api.uploadLogo(file)
+      const { name, url } = await api.uploadLogo(file)
       setSlidesLogo(url)
+      // A good upload replaces an older error on the status line (#471).
+      status = `Uploaded "${name}".`
       try {
         serverLogos = await api.listLogos()
       } catch (err) {
@@ -649,14 +651,21 @@
       return
     }
     try {
+      // A good upload replaces an older error on the status line, but not a failure from this
+      // same batch (#471).
+      const uploaded = []
+      let failed = false
       for (const file of files) {
         try {
-          const { url } = await api.uploadLogo(file)
+          const { name, url } = await api.uploadLogo(file)
           config = editor.addLogoImage(config, url)
+          uploaded.push(name)
         } catch (err) {
+          failed = true
           status = `Upload failed: ${err.message}`
         }
       }
+      if (!failed) status = uploaded.length === 1 ? `Uploaded "${uploaded[0]}".` : `Uploaded ${uploaded.length} logos.`
       serverLogos = await api.listLogos()
     } catch (err) {
       status = `Server error: ${err.message}`
