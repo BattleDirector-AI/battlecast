@@ -831,9 +831,22 @@
 </script>
 
 <div class="config">
-  <header class="config__bar">
+  <!-- Rule 76: Save stays in view. The bar is sticky, so it must stay a direct child of .config. -->
+  <header class="config__bar" data-testid="save-bar">
     <h1>battlecast overlay config</h1>
-    <span class="config__status" data-testid="status" class:config__status--up={serverUp}>{status}</span>
+    <span class="config__status" data-testid="status" class:config__status--up={serverUp} title={status} role="status">{status}</span>
+    <div class="row config__save">
+      <span class="config__profile" data-testid="save-bar-profile" title={profileName}>{profileName}</span>
+      {#if unsaved}<span class="save-note" data-testid="unsaved-note">OBS does not show these changes yet.</span>{/if}
+      <span class="save-state" class:save-state--unsaved={unsaved} data-testid="save-state"
+        >{unsaved ? 'Unsaved changes' : 'No unsaved changes'}</span
+      >
+      <!-- Title on a wrapper, not the button: browsers suppress tooltips on
+           disabled controls, and this hint matters most while disabled. -->
+      <span title={serverUp ? undefined : 'Start the companion server (make dev) to save profiles — or use Export JSON'}>
+        <button data-testid="save" onclick={saveProfile} disabled={!serverUp}>Save</button>
+      </span>
+    </div>
   </header>
 
   <div class="config__body">
@@ -910,15 +923,7 @@
           <input data-testid="profile-name" bind:value={profileName} />
         </label>
         <div class="row">
-          <!-- Title on a wrapper, not the button: browsers suppress tooltips on
-               disabled controls, and this hint matters most while disabled. -->
-          <span title={serverUp ? undefined : 'Start the companion server (make dev) to save profiles — or use Export JSON'}>
-            <button data-testid="save" onclick={saveProfile} disabled={!serverUp}>Save</button>
-          </span>
           <button data-testid="export" onclick={exportJson}>Export JSON</button>
-          <span class="save-state" class:save-state--unsaved={unsaved} data-testid="save-state"
-            >{unsaved ? 'Unsaved changes' : 'No unsaved changes'}</span
-          >
         </div>
         <label>
           Load
@@ -1797,6 +1802,8 @@
 
 <style>
   .config {
+    /* Rule 76: one fixed bar height, shared with the sticky preview's offset. */
+    --save-bar-h: 3.5rem;
     min-height: 100vh;
     background: #12151c;
     color: #e7ecf3;
@@ -1806,13 +1813,20 @@
      their container's right edge. */
   .config :global(*) {
     box-sizing: border-box;
+    /* A control that the browser scrolls into view (focus, find) stops below the sticky bar. */
+    scroll-margin-top: calc(var(--save-bar-h) + 0.5rem);
   }
+  /* Rule 76: sticky above the controls and their help popovers (HelpTip z-index 20). */
   .config__bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: var(--save-bar-h);
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
+    align-items: center;
     gap: 1rem;
-    padding: 0.75rem 1.25rem;
+    padding: 0 1.25rem;
+    background: #12151c;
     border-bottom: 1px solid #2a3140;
   }
   /* Always-visible orientation copy. Muted and tight so it informs without
@@ -1840,12 +1854,20 @@
     font-size: 0.72rem;
   }
   .config__bar h1 {
+    flex: none;
+    white-space: nowrap;
     font-size: 1rem;
     margin: 0;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
+  /* The status line keeps room for a save error; the profile name gives way first. */
   .config__status {
+    flex: 1 1 12rem;
+    min-width: 4rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 0.8rem;
     color: #9aa7ba;
   }
@@ -1861,6 +1883,10 @@
   .save-state--unsaved {
     color: #f5b041;
   }
+  .save-note {
+    font-size: 0.75rem;
+    color: #f5b041;
+  }
   .config__body {
     display: grid;
     grid-template-columns: 1fr 380px;
@@ -1870,7 +1896,7 @@
   }
   .preview {
     position: sticky;
-    top: 1rem;
+    top: calc(var(--save-bar-h) + 1rem);
   }
   .preview__stage {
     position: relative;
@@ -1972,6 +1998,26 @@
   .num,
   .row > * {
     min-width: 0;
+  }
+  /* The save group keeps one line (so the bar keeps one height). Only the profile name
+     shrinks, with an ellipsis; the other items keep their width so they never overlap. */
+  .config__save {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .config__save > * {
+    flex: none;
+  }
+  .config__save > .config__profile {
+    flex: 0 1 auto;
+    min-width: 3rem;
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
   }
   .num {
     font-size: 0.7rem;
