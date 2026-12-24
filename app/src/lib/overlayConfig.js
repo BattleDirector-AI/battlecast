@@ -131,8 +131,10 @@ export const DEFAULT_CONFIG = Object.freeze({
     // vertically above the driver name-tag so the two bottom lower-thirds don't
     // overlap. Mode-gated (`modes`) with an independent class-best flash
     // (`fireOnClassBest`); it self-manages fire/dwell/hide like the driver card.
+    // `h` 120 holds the plate, which is 116.3px tall at text size 100 in Chromium (#486); the
+    // slot still ends at 888, 12px above the driver slot.
     qualifying: {
-      visible: true, x: 48, y: 788, w: 840, h: 100, z: 5, hideWhenIdle: false,
+      visible: true, x: 48, y: 768, w: 840, h: 120, z: 5, hideWhenIdle: false,
       trigger: 'dwell', dwellSeconds: 6, showOnConnect: true,
       modes: ['qualifying', 'practice'], fireOnClassBest: true,
       classDisplay: 'inline', speedUnit: 'kmh', tempUnit: 'c',

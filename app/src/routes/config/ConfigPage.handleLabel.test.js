@@ -233,7 +233,7 @@ describe('the key label moves its own widget, with one look (rule 66)', () => {
   })
 
   it('a press on a label over another widget moves the label’s widget, not the one beneath', async () => {
-    // Default layout: driver's label (y 876–900) lies over qualifying (z 5, y 788–888) and tower.
+    // Default layout: driver's label (y 876–900) lies over qualifying (z 5, y 768–888) and tower.
     const { container: c } = render(ConfigPage)
     await settle()
     const before = ['qualifying', 'tower'].map((k) => [value(c, 'x', k), value(c, 'y', k)])
