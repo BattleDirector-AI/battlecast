@@ -323,6 +323,15 @@ instead of snapping to the default layout (#353). The first failed tick after a 
   four parts. The widget row shows an `<input type="range">` with
   `data-testid="text-scale-{key}"`, and a `<span data-testid="text-scale-value-{key}">` that shows
   the value with `%`. It uses `oninput`, as the plate-opacity slider does.
+- **The tower name line height** (`what/overlay-config.md` rule 39b). `.row__name` in
+  `StandingsTower.svelte` sets `line-height: calc(26.1 / 22)`. This is a factor of the name's own
+  font size. Without it, the name inherits the page line height from `app.css` (`:root { font:
+  18px/145% }`) as a fixed 26.1px. The name clips with `overflow: hidden`, so a fixed line box
+  can cut the glyphs of a name bigger than 22px. At `textScale` 200 the name is 44px. At the 22px base
+  size of `--bc-size-name` the factor gives 26.1px, so `textScale` 100 renders as before. Above the
+  base, the line box grows with the name. This is widget CSS that keeps rule 39b. It is not a
+  slot token, so rule 39a does not apply to it. happy-dom does no layout, so no Vitest test can
+  find a cut name. Only a real-layout check in a browser can find it.
 - **Drag listeners live on `window`,** attached in `startDrag` and removed in `endDrag`, so a pointer
   that leaves the preview box still tracks and still releases. There are four — `pointermove` →
   `onDrag`, `pointerup` → `onPointerEnd`, `pointercancel` → `onPointerEnd`, `blur` → `endDrag` —
