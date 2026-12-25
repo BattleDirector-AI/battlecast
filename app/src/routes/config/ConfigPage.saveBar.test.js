@@ -414,3 +414,11 @@ describe('config editor: an empty profile name (rule 79)', () => {
     expect(api.saveProfile.mock.calls[0][0]).toBe('sunday')
   })
 })
+
+describe('config editor: the status line shows its text once (rule 78)', () => {
+  it('has no native title tooltip, so the full text does not show twice', async () => {
+    const { container, bar } = await open()
+    await failLongSave(container, bar)
+    expect($(bar, 'status').hasAttribute('title')).toBe(false)
+  })
+})

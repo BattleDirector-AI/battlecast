@@ -4,7 +4,7 @@
    * preview, manage the logo carousel, pick the producer, and save/load named
    * profiles via the companion server — no code or CSS editing. Degrades to
    * client-only authoring (export a config.json) when no server is running. */
-  import { onMount, flushSync } from 'svelte'
+  import { onMount, flushSync, tick } from 'svelte'
   import AllView from '../all/AllView.svelte'
   import {
     DEFAULT_CONFIG,
@@ -716,8 +716,58 @@
     }
   }
 
+  // ---- save bar: cut status text and empty name (rules 78, 79) --------------
+  const nameEmpty = $derived(profileName.trim() === '')
+  let statusEl = $state()
+  let fullOpen = $state(false)
+  let escClosed = false // after Escape the box stays closed until the pointer or focus re-enters
+  let lastPointer = '' // pointer type of the press in progress; a tap is a touch press plus a click
+  const isCut = () => !!statusEl && statusEl.scrollWidth > statusEl.clientWidth
+  const openFull = () => {
+    if (!escClosed && isCut()) fullOpen = true
+  }
+  function statusPointerEnter(e) {
+    if (e.pointerType !== 'touch') openFull()
+  }
+  function statusPointerLeave(e) {
+    if (e.pointerType === 'touch') return
+    escClosed = false
+    fullOpen = false
+  }
+  function statusFocus() {
+    if (lastPointer !== 'touch') openFull() // a tap sends focus first, then its click toggles
+  }
+  function statusBlur() {
+    escClosed = false
+    fullOpen = false
+  }
+  function statusClick() {
+    if (lastPointer === 'touch') {
+      escClosed = false
+      fullOpen = fullOpen ? false : isCut()
+    }
+    lastPointer = ''
+  }
+  function windowPointerDown(e) {
+    lastPointer = e.pointerType
+    if (fullOpen && !e.target.closest?.('[data-testid="status"], [data-testid="status-full"]')) fullOpen = false
+  }
+  // A new status text that fits closes a box that was open for the old, cut one.
+  $effect(() => {
+    void status
+    if (fullOpen) tick().then(() => { if (!isCut()) fullOpen = false })
+  })
+  function windowKeyDown(e) {
+    lastPointer = '' // a key press is not a touch: the next focus is the keyboard's
+    if (e.key === 'Escape' && fullOpen) {
+      fullOpen = false
+      escClosed = true
+    }
+  }
+
   // ---- profiles -------------------------------------------------------------
   async function saveProfile() {
+    if (nameEmpty) return
     if (!serverUp) {
       status = 'No server — use Export to download config.json instead.'
       return
@@ -830,13 +880,36 @@
   }
 </script>
 
+<svelte:window onpointerdown={windowPointerDown} onkeydown={windowKeyDown} />
+
 <div class="config">
   <!-- Rule 76: Save stays in view. The bar is sticky, so it must stay a direct child of .config. -->
   <header class="config__bar" data-testid="save-bar">
     <h1>battlecast overlay config</h1>
-    <span class="config__status" data-testid="status" class:config__status--up={serverUp} title={status} role="status">{status}</span>
-    <div class="row config__save">
-      <span class="config__profile" data-testid="save-bar-profile" title={profileName}>{profileName}</span>
+    <!-- Rule 78: the status line is not a control; it takes focus only so the keyboard can read a cut text. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <span
+      class="config__status"
+      data-testid="status"
+      class:config__status--up={serverUp}
+      role="status"
+      tabindex="0"
+      bind:this={statusEl}
+      onpointerenter={statusPointerEnter}
+      onpointerleave={statusPointerLeave}
+      onfocus={statusFocus}
+      onblur={statusBlur}
+      onclick={statusClick}>{status}</span
+    >
+    {#if fullOpen}<div class="config__status-full" data-testid="status-full" aria-hidden="true">{status}</div>{/if}
+    <div class="row config__save" class:config__save--noname={nameEmpty}>
+      <span
+        class="config__profile"
+        class:config__profile--empty={nameEmpty}
+        data-testid="save-bar-profile"
+        title={nameEmpty ? undefined : profileName}>{nameEmpty ? '(no name)' : profileName}</span
+      >
+      {#if nameEmpty}<span class="save-note" data-testid="name-hint">Type a profile name to save.</span>{/if}
       {#if unsaved}<span class="save-note" data-testid="unsaved-note">OBS does not show these changes yet.</span>{/if}
       <span class="save-state" class:save-state--unsaved={unsaved} data-testid="save-state"
         >{unsaved ? 'Unsaved changes' : 'No unsaved changes'}</span
@@ -844,7 +917,7 @@
       <!-- Title on a wrapper, not the button: browsers suppress tooltips on
            disabled controls, and this hint matters most while disabled. -->
       <span title={serverUp ? undefined : 'Start the companion server (make dev) to save profiles — or use Export JSON'}>
-        <button data-testid="save" onclick={saveProfile} disabled={!serverUp}>Save</button>
+        <button data-testid="save" onclick={saveProfile} disabled={!serverUp || nameEmpty}>Save</button>
       </span>
     </div>
   </header>
@@ -1915,6 +1988,27 @@
     font-size: 0.8rem;
     color: #9aa7ba;
   }
+  .config__status:focus-visible {
+    outline: 1px solid #2ed9a6;
+  }
+  /* Rule 78: floats under the bar; the bar (sticky, so positioned) is its containing block. */
+  .config__status-full {
+    position: absolute;
+    top: 100%;
+    left: 1.25rem;
+    right: 1.25rem;
+    padding: 0.5rem 0.75rem;
+    background: #12151c;
+    border: 1px solid #2a3140;
+    color: #e6edf7;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+  }
+  .config__save > .config__profile.config__profile--empty {
+    flex-shrink: 0;
+    color: #7a869a;
+    font-style: italic;
+  }
   .config__status--up {
     color: #2ed9a6;
   }
@@ -2062,6 +2156,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
     font-weight: 600;
+  }
+  /* Rule 79: with an empty name the bar holds the hint and the OBS note. In a narrow window
+     they wrap to up to three lines inside the same bar height; no text is cut. */
+  @media (max-width: 1400px) {
+    .config__save--noname > .save-note {
+      white-space: normal;
+      max-width: 6rem;
+      line-height: 1.2;
+    }
   }
   .num {
     font-size: 0.7rem;
