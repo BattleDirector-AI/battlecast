@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-25
+
+### Added
+
+- **A text size slider, up to 200% (#480, ADR 0043).** A text size control in `/config` makes the
+  secondary text (gaps, times, session, labels) larger for every widget. A widget grows to fit its
+  text and never cuts it. Large sizes are checked in a real browser (#485).
+- **A save bar in `/config` (#481).** Save, the profile name and the `Unsaved changes` marker stay
+  at the top of the window while you scroll the long settings page.
+- **The save bar shows a cut status text in full (#493).** When the status line is cut, hover it,
+  tab to it or tap it to see the whole message in a box. Escape closes the box.
+- **The save bar shows an empty profile name (#494).** The bar shows `(no name)` and a hint, and
+  Save stays off until you type a name.
+- **A countdown slide (#464, ADR 0042).** Time to a race start you type, with the series logo.
+- **An event slide (#463, ADR 0041).** Series, round, track and logo, in a shared slides section
+  of `/config`.
+
+### Changed
+
+- **The `/config` page fits a 1100px window (#491),** and its heading is readable on the dark bar
+  (#492).
+
+### Fixed
+
+- **Text is no longer cut at larger text sizes (#498, #499, #500, #504):** the tower class chip
+  and driver names, and the weather conditions text.
+- **The DNF and DQ finish badge in the tower grows with the text size (#506).**
+- **The qualifying lower-third fits its default slot (#486).**
+- **A good logo upload clears an old error from the status line (#471),** and a failed list
+  refresh after a good Event upload no longer says "Upload failed" (#468).
+
+### Internal
+
+- A real-layout test job (`layout`) checks that no text is cut at any size (#485, #501).
+- More tests for the logo upload error paths (#469). Dependency updates.
+
 ## [0.17.0] - 2026-11-12
 
 ### Added
