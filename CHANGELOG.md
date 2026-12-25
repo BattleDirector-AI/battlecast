@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-25
+
 ### Added
 
 - **A text size slider, up to 200% (#480, ADR 0043).** A text size control in `/config` makes the
