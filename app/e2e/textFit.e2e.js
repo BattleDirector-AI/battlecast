@@ -12,7 +12,7 @@ import { setWidgetTextScale } from '../src/lib/configEditor.js'
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../spec/v1/fixtures')
 const KEYS = ['tower', 'battle', 'driver', 'qualifying', 'racecontrol', 'onboard', 'updates', 'info', 'weather', 'replay']
 const SIZES = [100, 115, 130, 150, 200]
-const FIXTURE_NAMES = ['race-close-battle', 'qualifying-target', 'qualifying-sector-a', 'race-weather', 'race-events']
+const FIXTURE_NAMES = ['race-close-battle', 'qualifying-target', 'qualifying-sector-a', 'race-weather', 'race-events', 'race-finish']
 const THEMES = ['modern', 'vintage80']
 
 // Cuts that are known and tracked, as `key -> the smallest textScale where it is cut`. Remove an
@@ -23,8 +23,8 @@ const isKnown = (key, size) => size >= (KNOWN_CUTS.get(key) ?? Infinity)
 const loadState = (name) =>
   JSON.stringify(JSON.parse(fs.readFileSync(path.join(FIXTURES, `${name}.json`), 'utf8')))
 
-/** The clipping boxes that hold their own text, as `key -> clip rectangle`, after the page settles. */
-async function cutBoxes(page, state, theme, size) {
+/** Opens `/all` with the widgets sized as rule 41 sets them at `size`, and waits for the page to settle. */
+async function openAll(page, state, theme, size) {
   // The geometry rule 41 makes: each widget's slot grows with its text, as the editor sets it.
   let config = DEFAULT_CONFIG
   for (const k of KEYS) config = setWidgetTextScale(config, k, size)
@@ -37,6 +37,11 @@ async function cutBoxes(page, state, theme, size) {
   await page.waitForSelector('[data-testid]', { timeout: 15_000 })
   await page.waitForTimeout(2500)
   await page.evaluate(() => document.fonts.ready)
+}
+
+/** The clipping boxes that hold their own text, as `key -> clip rectangle`, after the page settles. */
+async function cutBoxes(page, state, theme, size) {
+  await openAll(page, state, theme, size)
   const boxes = await page.evaluate(() => {
     const out = []
     let i = 0
@@ -134,6 +139,40 @@ for (const theme of THEMES) {
         cut[size] = at.cut.filter((k) => !baseline.has(k) && !isKnown(k, size))
       }
       expect(cut, 'the text cut at each textScale').toEqual({ 115: [], 130: [], 150: [], 200: [] })
+    })
+  }
+}
+
+// A finish badge (DNF, DQ) draws a border around its text but does not clip it, so the check above
+// cannot see text that spills out of it. This one compares the text's rectangle with the badge's.
+for (const theme of THEMES) {
+  for (const name of ['race-finish', 'race-events']) {
+    test(`${name} in ${theme}: DNF and DQ text stays inside its badge at every size`, async ({ page }) => {
+      // One retired car is marked disqualified, so both badges are measured.
+      const parsed = JSON.parse(loadState(name))
+      const dnf = parsed.vehicles.find((v) => v.finish_status === 2)
+      expect(dnf, 'the fixture holds a DNF').toBeTruthy()
+      const dq = parsed.vehicles.find((v) => v !== dnf && v.finish_status !== 1) ?? parsed.vehicles.find((v) => v !== dnf)
+      dq.finish_status = 3
+      const state = JSON.stringify(parsed)
+      const spill = {}
+      for (const size of SIZES) {
+        await page.unrouteAll()
+        await openAll(page, state, theme, size)
+        const badges = await page.evaluate(() =>
+          [...document.querySelectorAll('.row__finish--dnf, .row__finish--dq')].map((el) => {
+            const box = el.getBoundingClientRect()
+            const range = document.createRange()
+            range.selectNodeContents(el)
+            const t = range.getBoundingClientRect()
+            return { text: el.textContent.trim(), over: Math.max(box.left - t.left, t.right - box.right, box.top - t.top, t.bottom - box.bottom) }
+          }),
+        )
+        expect(badges.map((b) => b.text).sort(), `a DNF and a DQ badge at ${size}`).toContain('DQ')
+        expect(badges.map((b) => b.text), `a DNF and a DQ badge at ${size}`).toContain('DNF')
+        spill[size] = badges.filter((b) => b.over > 0.5).map((b) => `${b.text} by ${b.over.toFixed(1)}px`)
+      }
+      expect(spill, 'badge text outside its badge at each textScale').toEqual({ 100: [], 115: [], 130: [], 150: [], 200: [] })
     })
   }
 }
