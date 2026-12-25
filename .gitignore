@@ -35,3 +35,7 @@ packaging/build/
 
 # GitHub App private keys (the agent identity key lives outside every worktree)
 *.pem
+
+# Playwright
+app/test-results/
+app/playwright-report/
