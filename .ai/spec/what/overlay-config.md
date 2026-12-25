@@ -1023,6 +1023,28 @@ saved yet. They also make the editor open the profile that the broadcaster works
     `OBS does not show these changes yet.` While the marker is `No unsaved changes`, the bar does
     not show the note.
 
+78. **The bar shows a cut status text in full.** The status line in the bar shows its text on one
+    row. When the text does not fit, the status line cuts it. Then the editor shows the full text
+    in a box. The box floats over the page. The box does not change the height of the bar and does
+    not move the page. The box is not a live region.
+
+    The keyboard can move the focus to the status line. The status line is not a control
+    (rule 29). A mouse pointer over the status line opens the box. The box closes when the mouse
+    pointer leaves. Focus on the status line opens the box. The box closes when the focus leaves.
+    A click with a mouse does not close the box.
+
+    A tap on the status line opens the box. A second tap closes the box, also while the status
+    line has the focus. A tap outside the status line closes the box. The Escape key closes the
+    box. After Escape, the box stays closed until the mouse pointer or the focus moves off the
+    status line and returns. A tap opens the box again. When the status line does not cut its text, the box does not show.
+
+79. **The bar shows an empty profile name.** When the profile name is empty, the bar shows the
+    muted text `(no name)` in place of the name. A name of only spaces is empty. While the name is
+    empty, Save is disabled. While the name is empty, the bar also shows the hint
+    `Type a profile name to save.` The hint does not change the height of the bar. When the
+    broadcaster types a name, the editor removes the placeholder and the hint. Save is then
+    enabled when the companion server is available.
+
 68. **The editor asks before it goes away with unsaved changes.** While the editor shows
     `Unsaved changes`, it tells the browser to ask the broadcaster before the browser closes,
     reloads, or leaves the editor. The browser shows its own prompt. While the editor shows
