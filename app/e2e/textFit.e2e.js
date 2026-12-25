@@ -6,6 +6,8 @@ import { test, expect } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { DEFAULT_CONFIG } from '../src/lib/overlayConfig.js'
+import { setWidgetTextScale } from '../src/lib/configEditor.js'
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../spec/v1/fixtures')
 const KEYS = ['tower', 'battle', 'driver', 'qualifying', 'racecontrol', 'onboard', 'updates', 'info', 'weather', 'replay']
@@ -15,17 +17,7 @@ const THEMES = ['modern', 'vintage80']
 
 // Cuts that are known and tracked, as `key -> the smallest textScale where it is cut`. Remove an
 // entry when its issue closes.
-const KNOWN_CUTS = new Map([
-  // #500: tower names and the LMGT3 chip, cut at 200
-  ['row__name|M.CON', 200],
-  ['row__name|K.EST', 200],
-  ['row__name|R.LIE', 200],
-  ['bc-class-chip__label|LMGT3', 200],
-  ['row__name|LEC', 150], // #504: seen on the Linux runner only
-  ['row__name|NOR', 150], // #504
-  ['bc-class-chip__label|HYPERCAR', 130], // #498
-  ['bc-weather__conditions|Light rain', 150], // #499
-])
+const KNOWN_CUTS = new Map([])
 const isKnown = (key, size) => size >= (KNOWN_CUTS.get(key) ?? Infinity)
 
 const loadState = (name) =>
@@ -33,7 +25,10 @@ const loadState = (name) =>
 
 /** The clipping boxes that hold their own text, as `key -> clip rectangle`, after the page settles. */
 async function cutBoxes(page, state, theme, size) {
-  const widgets = Object.fromEntries(KEYS.map((k) => [k, { textScale: size }]))
+  // The geometry rule 41 makes: each widget's slot grows with its text, as the editor sets it.
+  let config = DEFAULT_CONFIG
+  for (const k of KEYS) config = setWidgetTextScale(config, k, size)
+  const widgets = Object.fromEntries(KEYS.map((k) => [k, config.widgets[k]]))
   await page.route('**/api/profiles/**', (r) => r.fulfill({ json: { widgets, theme: { preset: theme } } }))
   await page.route('**/feed/events', (r) =>
     r.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: `event: state\ndata: ${state}\n\n` }),
