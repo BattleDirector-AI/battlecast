@@ -47,7 +47,8 @@
     // it never changes width) or 'full' (E. Jacobs, the tower growing to fit).
     // `configuredWidth` is the tower's configured width in canvas px (/all passes its `w`;
     // standalone leaves it null and the resolved --bc-tower-width is used). `textScale` is
-    // only a reset trigger for the full-style width; the slot's type tokens do the scaling.
+    // a reset trigger for the full-style width and a re-measure trigger for the row tokens;
+    // the slot's tokens do the scaling.
     nameStyle = 'short',
     configuredWidth = null,
     textScale = null,
@@ -251,6 +252,9 @@
   let tokenPx = $state({ header: 38, row: 44, towerWidth: 400, borderY: 2 })
   $effect(() => {
     if (!towerEl || typeof getComputedStyle !== 'function') return
+    // A textScale change re-declares the row tokens on the /all slot without a remount, so
+    // measure again (tower-overflow.md rule 2a). The effect runs after the slot's style updates.
+    void textScale
     const cs = getComputedStyle(towerEl)
     const header = parseFloat(cs.getPropertyValue('--bc-widget-header'))
     const row = parseFloat(cs.getPropertyValue('--bc-row-standard'))
@@ -1227,6 +1231,10 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    /* The page's line height (app.css :root 18px/145%) inherits as a fixed length, so a
+       bigger text size would cut the glyphs here. A factor of the name's own size keeps the
+       inherited 26.1px at the 22px base and grows with the text (overlay-config rule 39b). */
+    line-height: calc(26.1 / 22);
   }
 
   .row__gap {
@@ -1365,9 +1373,12 @@
   .row__finish {
     flex: 0 0 auto;
     box-sizing: border-box;
-    width: 28px;
-    height: 16px;
-    margin-right: -4px;
+    /* In `em`, so the badge grows with the text size (overlay-config rule 39b): 28 x 16px
+       and a -4px tuck at the 9px chip size (each value rounded up, so it never lands a
+       layout step short of the old px). */
+    width: 3.1112em;
+    height: 1.7778em;
+    margin-right: -0.4445em;
     /* Offsets the trailing letter-spacing so DNF / DQ sit centred. */
     padding-left: var(--bc-track-label);
     display: inline-flex;
@@ -1380,22 +1391,22 @@
     letter-spacing: var(--bc-track-label);
     line-height: 1;
   }
-  /* 16px square centred in the same 28px slot (6px each side, less the slot's tuck). */
+  /* 16px square centred in the same 28px slot (6px each side, less the slot's tuck), in `em`. */
   .row__finish--flag {
-    width: 16px;
+    width: 1.7778em;
     padding-left: 0;
-    margin-left: 6px;
-    margin-right: -2px;
+    margin-left: .6667em;
+    margin-right: -0.2223em;
     border-radius: 2px;
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
     background-color: #fff;
     background-image:
       linear-gradient(45deg, #0b0e13 25%, transparent 25%, transparent 75%, #0b0e13 75%, #0b0e13),
       linear-gradient(45deg, #0b0e13 25%, #fff 25%, #fff 75%, #0b0e13 75%, #0b0e13);
-    background-size: 8px 8px;
+    background-size: 0.8889em 0.8889em;
     background-position:
       0 0,
-      4px 4px;
+      0.4445em 0.4445em;
   }
   .row__finish--dnf,
   .row__finish--dq {

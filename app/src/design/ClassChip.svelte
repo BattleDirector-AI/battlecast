@@ -48,8 +48,9 @@
     min-width: 32px;
     /* The registry's curated labels are always <=4 chars, but a producer's own
        class string (rendered verbatim now) has no such guarantee — clip rather
-       than let one long class name push adjacent row content around. */
-    max-width: 96px;
+       than let one long class name push adjacent row content around. In `em`, so the cap
+       grows with the text size (overlay-config rule 39b): 96px at the 11px chip size. */
+    max-width: calc(96em / 11);
     /* This chip sits beside flex-shrinking siblings (e.g. the tower row's
        flexible name column) — without this, a flex layout's automatic min-content
        floor no longer protects it once it can clip (below), and even a known
@@ -63,7 +64,8 @@
     font-size: var(--bc-size-chip-compact);
     padding: 2px 4px;
     min-width: 26px;
-    max-width: 72px;
+    /* 72px at the 9px compact chip size. */
+    max-width: 8em;
   }
 
   /* Ellipsis lives on this inner element, not `.bc-class-chip` itself: `overflow`/

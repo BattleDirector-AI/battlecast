@@ -12,6 +12,10 @@ cycles. Renderable from `spec/v1` today — no new producer field.
    selection of rows, never by growing the widget past its box.
 2. The tower fills its slot with as many whole rows as fit beneath the header. If not even one row
    fits, it renders the header alone — never a partial or overflowing row.
+2a. **The row budget follows the current row heights.** The tower gets its header height and row
+   height from the row-height tokens that apply to it. In `/all`, these are the tokens on its slot. These heights can change while the tower shows, for example
+   after a change of `textScale` (`overlay-config.md` rule 39a). Then the tower measures the
+   heights again. It calculates the number of rows that fit again before it shows the rows.
 
 ### Where the slot comes from
 

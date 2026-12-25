@@ -59,8 +59,9 @@
     )
   }
 
-  // #188 per-widget text size: a text widget off the `normal` preset gets every type-size
-  // token redeclared on its slot at base × factor (overlay-config.md rule 39).
+  // #188 / #480 per-widget text size: a text widget away from 100 gets every type-size token
+  // redeclared on its slot at base × scale, and above 130 its row-height tokens at base × the
+  // row factor (overlay-config.md rule 39a).
   const textVars = (w) => (rendersText(w.key) ? textScaleVars(textScaleFactor(w.textScale)) : '')
 
   // Config-driven layout: each widget is absolutely placed on the configured
