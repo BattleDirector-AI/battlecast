@@ -100,7 +100,7 @@ with the previous step's config (`what/overlay-config.md` rule 41c). Because `dr
 taken at `pointerdown`, a drag must not outlive a change it does not know about (rule 41d):
 `endDrag()` is the one way a drag ends, and it runs from `pointerup`, from `pointercancel`, from
 window `blur`, from `onDrag` when the drag's pointer moves with `event.buttons === 0` (checked after
-the `pointerId` filter, before any geometry is placed), from `setTextScale` before the preset is applied, and from `loadProfile` right after the loaded profile
+the `pointerId` filter, before any geometry is placed), from `setTextScale` before the new text size is applied, and from `loadProfile` right after the loaded profile
 is assigned to `config` (not when the load is requested, and not on a failed or not-found load).
 Every code path that assigns a config not derived from the current one (a loaded or imported
 profile) calls `endDrag()` the same way; ordinary edits, which derive the next config from the
@@ -148,11 +148,21 @@ so a blank seconds per page or pin top N writes `0` until the next load.
 logo list load and the write controls are live. False ⇒ the editor degrades to client-only authoring
 (`exportJson()` downloads a `config.json` to commit for static mode); the status line says so.
 
-**Unsaved changes and the open profile (rules 67–69).**
+**Unsaved changes and the open profile (rules 67–69, 76).**
 
 - The saved state is one string: `JSON.stringify({ config, name: profileName })`, or `null` for
   no saved state. A `$derived` compares it with the same string for the current state. The marker
   is `<span data-testid="save-state">` in the same `.row` as Save.
+- The bar is `<header class="config__bar" data-testid="save-bar">`, a direct child of `.config`. It
+  is `position: sticky` with `top: 0`. A sticky element stays only inside its parent, so the bar
+  must not move into a panel section. Its `z-index` is more than 20, the `z-index` of the help
+  popover in `HelpTip.svelte`.
+- `.config` declares the bar height as `--save-bar-h`. The bar has `height: var(--save-bar-h)`, and
+  the sticky `.preview` has `top: calc(var(--save-bar-h) + 1rem)`. The `.row` in the bar has
+  `flex-wrap: nowrap`, so the note cannot make the bar higher. In a narrow window, the status line
+  gets an ellipsis.
+- The bar shows `profileName` in `data-testid="save-bar-profile"` and the note in
+  `data-testid="unsaved-note"`.
 - `saveProfile()` and `loadProfile()` set the saved state and the stored name only after their
   API call succeeds. `exportJson()` sets neither. `deleteProfile()` sets the saved state to `null`
   when it deletes `profileName`, and removes the stored name when it deletes that name.
@@ -301,6 +311,47 @@ instead of snapping to the default layout (#353). The first failed tick after a 
   then re-shows the stored line, as the typed number fields do. The add/edit/remove helpers apply
   rule 52's trimming, 120-character cut, duplicate and 10-line limits, so the editor can never
   hold a `lines` value normalization would change.
+- **The Event section** (`what/overlay-config.md` rules 73–75) follows the info lines pattern. Each
+  text input holds a local draft. The draft goes through a `configEditor.js` helper
+  (`setSlidesField(config, field, text)`) only on commit, Enter or `change`. The helper applies
+  rule 73's trim and 80-character cut. It keeps every other key of `config.slides`. The normalizer
+  for the section is `normalizeSlides` in `overlayConfig.js`, which `normalizeConfig` calls.
+  The logo select lists `serverLogos`, the same list the Logo rotation section shows. Its upload
+  calls `api.uploadLogo` and then `setSlidesField(config, 'logo', url)`. It never calls
+  `addLogoImage`, so the upload does not change `logoRotation`. `deleteServerLogo` already
+  removes the deleted URL from `logoRotation`. It also calls `setSlidesField(config, 'logo', '')`
+  when `config.slides.logo` is that URL (rule 75). The help copy keys in
+  `configHelp.js` `FIELD_HELP` are `eventSection`, `eventSeries`, `eventRound`, `eventTrack`,
+  `eventLogo` and `eventLogoUpload`.
+- **Text size** (`what/overlay-config.md` rules 39–41b, `docs/decisions/0043-text-size-slider.md`).
+  `overlayConfig.js` normalizes `textScale` to a whole number from 100 to 200 and maps the three
+  old strings. `typeScale.js` gives the slot tokens: `textScaleVars` takes the scale (`textScale` ÷
+  100) and declares the `--bc-size-*` tokens and, above 1.3, the five row-height tokens of
+  `spacing.css`. `AllView.textScale.test.js` reads both token files and fails if the maps in
+  `typeScale.js` do not agree with them. `setWidgetTextScale` in `configEditor.js` takes a number.
+  It records and restores `textScaleOrigin` as `{ x, y, w, h }`. `trackOrigin` moves each of the
+  four parts. The widget row shows an `<input type="range">` with
+  `data-testid="text-scale-{key}"`, and a `<span data-testid="text-scale-value-{key}">` that shows
+  the value with `%`. It uses `oninput`, as the plate-opacity slider does.
+- **The tower name line height** (`what/overlay-config.md` rule 39b). `.row__name` in
+  `StandingsTower.svelte` sets `line-height: calc(26.1 / 22)`. This is a factor of the name's own
+  font size. Without it, the name inherits the page line height from `app.css` (`:root { font:
+  18px/145% }`) as a fixed 26.1px. The name clips with `overflow: hidden`, so a fixed line box
+  can cut the glyphs of a name bigger than 22px. At `textScale` 200 the name is 44px. At the 22px base
+  size of `--bc-size-name` the factor gives 26.1px, so `textScale` 100 renders as before. Above the
+  base, the line box grows with the name. This is widget CSS that keeps rule 39b. It is not a
+  slot token, so rule 39a does not apply to it. happy-dom does no layout, so no Vitest test can
+  find a cut name. Only a real-layout check in a browser can find it.
+- **The Countdown section** (`what/overlay-config.md` rules 73 and 77) sits directly after the
+  Event section and uses the same helper. The start input is a plain
+  `<input type="datetime-local" step="60">`. Its `onchange` calls
+  `setSlidesField(config, 'start', value)` only when `!e.currentTarget.validity.badInput`. A
+  partly typed value is `''` with `badInput` true, so it commits nothing (rule 77). The **clear**
+  button (`disabled={!config.slides.start}`) calls `setSlidesField(config, 'start', '')`. The
+  starting text input uses the Event section's draft-and-commit
+  attachment (`slidesTextField('startedText')`). `setSlidesField` normalizes through
+  `normalizeSlides`, so rule 73's steps 5 and 6 apply on each commit. The help copy keys in
+  `FIELD_HELP` are `countdownSection`, `countdownStart`, `countdownStartClear` and `countdownStartedText`.
 - **Drag listeners live on `window`,** attached in `startDrag` and removed in `endDrag`, so a pointer
   that leaves the preview box still tracks and still releases. There are four — `pointermove` →
   `onDrag`, `pointerup` → `onPointerEnd`, `pointercancel` → `onPointerEnd`, `blur` → `endDrag` —

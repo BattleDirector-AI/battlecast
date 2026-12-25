@@ -124,10 +124,10 @@ export const FIELD_HELP = Object.freeze({
     'Hide the battle box while your producer shows a replay. The box comes back when the replay ' +
     'ends. Off by default: the box then stays up during a replay and shows the live gaps.',
   textScale:
-    'Make this widget’s text bigger: normal, large (115%) or larger (130%). Picking a size also ' +
-    'widens the widget by the same amount, so its columns keep their room — check it still fits ' +
-    'beside its neighbours. Choosing normal again shrinks it back (a widget pushed against the ' +
-    'canvas edge may need nudging back into place).',
+    'Make this widget’s text bigger, from 100% to 200%. A bigger size also makes the widget ' +
+    'wider by the same amount, so its columns keep their room. Above 130% it makes the widget ' +
+    'taller too, so its rows fit the text. The widget can move to stay on the canvas — check it ' +
+    'still fits beside its neighbours. Going back to 100% puts it back where it was.',
   plateAlpha:
     'How solid the dark panel behind this widget looks. Turn it down to let busy footage show ' +
     'through — the names, numbers, bars and outlines drawn on top stay at full strength either ' +
@@ -234,6 +234,47 @@ export const FIELD_HELP = Object.freeze({
   logoUpload:
     'Upload the sponsor images the logo widget cycles through. Needs the companion server running ' +
     '— without it you can still arrange everything and use Export JSON.',
+  eventSection:
+    'The Event slide: a full screen title card with the series name, the round, the track and ' +
+    'the series logo. It is its own Browser Source: add /event?profile= followed by this ' +
+    "profile's name to OBS. It fills the screen on a solid board, so give it a scene of its own. " +
+    'The editor preview does not show it. An empty field shows nothing on the slide, and with ' +
+    'every field empty the slide is a blank board.',
+  eventSeries:
+    'The name of the series, in large letters on the Event slide (e.g. "GT World Cup"). Up to 80 ' +
+    'characters. It applies when you press Enter or leave the field. Leave it empty for no ' +
+    'series name.',
+  eventRound:
+    'The round, written the way your series calls it (e.g. "Round 3", "Round 3 of 8" or ' +
+    '"Finale"). It shows under the series name, before the track. Leave it empty for no round.',
+  eventTrack:
+    'The track of this event (e.g. "Spa-Francorchamps"). It shows under the series name, after ' +
+    'the round. Leave it empty for no track.',
+  eventLogo:
+    'The series logo at the top of the Event slide. Pick one of the images on the companion ' +
+    'server (the same images the logo rotation uses), or "none" for no logo. Picking an image ' +
+    'here leaves the logo rotation as it is.',
+  eventLogoUpload:
+    'Upload a series logo and use it on the Event slide. The image goes to the companion server ' +
+    'with the other logos, so you can pick it again later. The upload does not add the image to ' +
+    'the logo rotation.',
+  countdownSection:
+    'The Countdown slide: a full screen card with the series logo, the series name and a live ' +
+    'countdown to the race start. It is its own Browser Source: add /countdown?profile= followed ' +
+    "by this profile's name to OBS. It fills the screen on a solid board. The editor preview does " +
+    'not show it. The series name and the logo come from the Event section. With no race start ' +
+    'the slide shows no timer. At the start, the starting text replaces the timer, and it stays ' +
+    'while the start is in the past. Only a new race start removes it.',
+  countdownStart:
+    'The date and time the race starts, in the local time of the PC that runs the Browser ' +
+    'Source. The slide counts down to it from the clock, so a reload of the Browser Source does ' +
+    'not restart the countdown. A start in the past shows the starting text.',
+  countdownStartClear:
+    'Remove the race start. The slide then shows no timer and no starting text.',
+  countdownStartedText:
+    'The text the slide shows in place of the timer at the race start (e.g. "Lights out"). Up ' +
+    'to 80 characters. It applies when you press Enter or leave the field. Leave it empty for ' +
+    'the default, STARTING NOW.',
   logoPerSlot: 'How long each logo stays on screen before the next one takes its place.',
   logoOrder:
     '"sequential" plays the logos in the order listed above. "shuffle" mixes them up, so the same ' +

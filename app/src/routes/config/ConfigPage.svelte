@@ -4,7 +4,7 @@
    * preview, manage the logo carousel, pick the producer, and save/load named
    * profiles via the companion server — no code or CSS editing. Degrades to
    * client-only authoring (export a config.json) when no server is running. */
-  import { onMount, flushSync } from 'svelte'
+  import { onMount, flushSync, tick } from 'svelte'
   import AllView from '../all/AllView.svelte'
   import {
     DEFAULT_CONFIG,
@@ -15,7 +15,9 @@
     isLowerThird,
     rendersPlate,
     rendersText,
-    TEXT_SCALE_PRESETS,
+    TEXT_SCALE_MIN,
+    TEXT_SCALE_MAX,
+    TEXT_SCALE_STEP,
     normalizeGraceSeconds,
     RANGED_DWELL_MIN,
     RANGED_DWELL_MAX,
@@ -23,6 +25,8 @@
     INFO_LINES_MAX,
     INFO_LINE_MAX_LENGTH,
     NAME_STYLES,
+    normalizeSlidesText,
+    SLIDES_TEXT_MAX_LENGTH,
   } from '../../lib/overlayConfig.js'
   import { widgetSupportsAutoHide } from '../../lib/widgetIdle.js'
   import HelpTip from '../../lib/HelpTip.svelte'
@@ -505,6 +509,62 @@
     }
   }
 
+  // ---- the Event section (overlay-config rules 73-75) -------------------------
+  // Each text input commits like an info line: Enter (not mid-IME) or `change`, never per
+  // keystroke; Escape, or a commit that normalizes to the stored text, shows the stored text.
+  function slidesTextField(field) {
+    return (el) => {
+      const shown = () => config.slides[field] ?? ''
+      const commit = () => {
+        if (normalizeSlidesText(el.value) !== shown()) config = editor.setSlidesField(config, field, el.value)
+        el.value = shown()
+      }
+      const onkeydown = (e) => {
+        if (e.key === 'Enter' && !e.isComposing) commit()
+        else if (e.key === 'Escape') el.value = shown()
+      }
+      el.addEventListener('change', commit)
+      el.addEventListener('keydown', onkeydown)
+      return () => {
+        el.removeEventListener('change', commit)
+        el.removeEventListener('keydown', onkeydown)
+      }
+    }
+  }
+  const setSlidesLogo = (url) => (config = editor.setSlidesField(config, 'logo', url))
+  // The stored series logo keeps its own option when no server image has its URL (rule 75), so a
+  // profile from a static host keeps its logo.
+  const storedLogoMissing = $derived(
+    !!config.slides.logo && !serverLogos.some((logo) => logo.url === config.slides.logo),
+  )
+
+  // The series-logo upload goes to the same store as the rotation upload, but sets only
+  // `slides.logo`: it never adds the image to `logoRotation` (rule 75, ADR 0041).
+  async function onEventLogoUpload(event) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    if (!file) return
+    if (!serverUp) {
+      status = 'Upload needs the companion server. Start `battlecast serve`.'
+      return
+    }
+    try {
+      const { name, url } = await api.uploadLogo(file)
+      setSlidesLogo(url)
+      // A good upload replaces an older error on the status line (#471).
+      status = `Uploaded "${name}".`
+      try {
+        serverLogos = await api.listLogos()
+      } catch (err) {
+        status = `Server error: ${err.message}`
+      }
+    } catch (err) {
+      status = `Upload failed: ${err.message}`
+    } finally {
+      input.value = ''
+    }
+  }
+
   // ---- canvas ---------------------------------------------------------------
   const setCanvas = (patch) => (config = editor.setCanvas(config, patch))
 
@@ -515,12 +575,12 @@
   // behaviour rather than a column and whose camelCase key is no label (overlay-config 38).
   const METRIC_LABEL = { lapFlash: { text: 'lap flash', help: 'the lap flash' } }
   const setHideWhenIdle = (key, hide) => (config = editor.setWidgetHideWhenIdle(config, key, hide))
-  // #188: the text-size preset; also rescales the widget's width (overlay-config rule 41).
-  // A preset change ends any live drag first, so no later pointer step writes the drag-start
-  // geometry and origin over it (rule 41d).
-  const setTextScale = (key, preset) => {
+  // #188 / #480: the text size in percent; also resizes the widget (overlay-config rule 41).
+  // A change of text size ends any live drag first, so no later pointer step writes the
+  // drag-start geometry and origin over it (rule 41d).
+  const setTextScale = (key, size) => {
     endDrag()
-    config = editor.setWidgetTextScale(config, key, preset)
+    config = editor.setWidgetTextScale(config, key, size)
   }
   // Lower-third trigger knobs (only surfaced for lower-third widgets).
   const setTrigger = (key, value) => (config = editor.setWidgetField(config, key, 'trigger', value))
@@ -590,16 +650,28 @@
       status = 'Upload needs the companion server. Start `battlecast serve`.'
       return
     }
-    for (const file of files) {
-      try {
-        const { url } = await api.uploadLogo(file)
-        config = editor.addLogoImage(config, url)
-      } catch (err) {
-        status = `Upload failed: ${err.message}`
+    try {
+      // A good upload replaces an older error on the status line, but not a failure from this
+      // same batch (#471).
+      const uploaded = []
+      let failed = false
+      for (const file of files) {
+        try {
+          const { name, url } = await api.uploadLogo(file)
+          config = editor.addLogoImage(config, url)
+          uploaded.push(name)
+        } catch (err) {
+          failed = true
+          status = `Upload failed: ${err.message}`
+        }
       }
+      if (!failed) status = uploaded.length === 1 ? `Uploaded "${uploaded[0]}".` : `Uploaded ${uploaded.length} logos.`
+      serverLogos = await api.listLogos()
+    } catch (err) {
+      status = `Server error: ${err.message}`
+    } finally {
+      input.value = ''
     }
-    serverLogos = await api.listLogos()
-    input.value = ''
   }
   const addLogoToRotation = (url) => (config = editor.addLogoImage(config, url))
   const removeFromRotation = (url) => (config = editor.removeLogoImage(config, url))
@@ -628,13 +700,15 @@
   }
 
   // Delete a logo from the server entirely (not just this rotation), then drop it
-  // from the rotation too so we don't point at a now-missing asset.
+  // from the rotation and the series logo too so we don't point at a now-missing asset.
   async function deleteServerLogo(logo) {
     if (!serverUp) return
     if (typeof window !== 'undefined' && !window.confirm(`Delete "${logo.name}" from the server?`)) return
     try {
       await api.deleteLogo(logo.name)
       config = editor.removeLogoImage(config, logo.url)
+      // The series logo must not name the deleted file either (rule 75).
+      if (config.slides.logo === logo.url) setSlidesLogo('')
       serverLogos = await api.listLogos()
       status = `Deleted "${logo.name}".`
     } catch (err) {
@@ -642,8 +716,58 @@
     }
   }
 
+  // ---- save bar: cut status text and empty name (rules 78, 79) --------------
+  const nameEmpty = $derived(profileName.trim() === '')
+  let statusEl = $state()
+  let fullOpen = $state(false)
+  let escClosed = false // after Escape the box stays closed until the pointer or focus re-enters
+  let lastPointer = '' // pointer type of the press in progress; a tap is a touch press plus a click
+  const isCut = () => !!statusEl && statusEl.scrollWidth > statusEl.clientWidth
+  const openFull = () => {
+    if (!escClosed && isCut()) fullOpen = true
+  }
+  function statusPointerEnter(e) {
+    if (e.pointerType !== 'touch') openFull()
+  }
+  function statusPointerLeave(e) {
+    if (e.pointerType === 'touch') return
+    escClosed = false
+    fullOpen = false
+  }
+  function statusFocus() {
+    if (lastPointer !== 'touch') openFull() // a tap sends focus first, then its click toggles
+  }
+  function statusBlur() {
+    escClosed = false
+    fullOpen = false
+  }
+  function statusClick() {
+    if (lastPointer === 'touch') {
+      escClosed = false
+      fullOpen = fullOpen ? false : isCut()
+    }
+    lastPointer = ''
+  }
+  function windowPointerDown(e) {
+    lastPointer = e.pointerType
+    if (fullOpen && !e.target.closest?.('[data-testid="status"], [data-testid="status-full"]')) fullOpen = false
+  }
+  // A new status text that fits closes a box that was open for the old, cut one.
+  $effect(() => {
+    void status
+    if (fullOpen) tick().then(() => { if (!isCut()) fullOpen = false })
+  })
+  function windowKeyDown(e) {
+    lastPointer = '' // a key press is not a touch: the next focus is the keyboard's
+    if (e.key === 'Escape' && fullOpen) {
+      fullOpen = false
+      escClosed = true
+    }
+  }
+
   // ---- profiles -------------------------------------------------------------
   async function saveProfile() {
+    if (nameEmpty) return
     if (!serverUp) {
       status = 'No server — use Export to download config.json instead.'
       return
@@ -756,10 +880,46 @@
   }
 </script>
 
+<svelte:window onpointerdown={windowPointerDown} onkeydown={windowKeyDown} />
+
 <div class="config">
-  <header class="config__bar">
+  <!-- Rule 76: Save stays in view. The bar is sticky, so it must stay a direct child of .config. -->
+  <header class="config__bar" data-testid="save-bar">
     <h1>battlecast overlay config</h1>
-    <span class="config__status" data-testid="status" class:config__status--up={serverUp}>{status}</span>
+    <!-- Rule 78: the status line is not a control; it takes focus only so the keyboard can read a cut text. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <span
+      class="config__status"
+      data-testid="status"
+      class:config__status--up={serverUp}
+      role="status"
+      tabindex="0"
+      bind:this={statusEl}
+      onpointerenter={statusPointerEnter}
+      onpointerleave={statusPointerLeave}
+      onfocus={statusFocus}
+      onblur={statusBlur}
+      onclick={statusClick}>{status}</span
+    >
+    {#if fullOpen}<div class="config__status-full" data-testid="status-full" aria-hidden="true">{status}</div>{/if}
+    <div class="row config__save" class:config__save--noname={nameEmpty}>
+      <span
+        class="config__profile"
+        class:config__profile--empty={nameEmpty}
+        data-testid="save-bar-profile"
+        title={nameEmpty ? undefined : profileName}>{nameEmpty ? '(no name)' : profileName}</span
+      >
+      {#if nameEmpty}<span class="save-note" data-testid="name-hint">Type a profile name to save.</span>{/if}
+      {#if unsaved}<span class="save-note" data-testid="unsaved-note">OBS does not show these changes yet.</span>{/if}
+      <span class="save-state" class:save-state--unsaved={unsaved} data-testid="save-state"
+        >{unsaved ? 'Unsaved changes' : 'No unsaved changes'}</span
+      >
+      <!-- Title on a wrapper, not the button: browsers suppress tooltips on
+           disabled controls, and this hint matters most while disabled. -->
+      <span title={serverUp ? undefined : 'Start the companion server (make dev) to save profiles — or use Export JSON'}>
+        <button data-testid="save" onclick={saveProfile} disabled={!serverUp || nameEmpty}>Save</button>
+      </span>
+    </div>
   </header>
 
   <div class="config__body">
@@ -836,15 +996,7 @@
           <input data-testid="profile-name" bind:value={profileName} />
         </label>
         <div class="row">
-          <!-- Title on a wrapper, not the button: browsers suppress tooltips on
-               disabled controls, and this hint matters most while disabled. -->
-          <span title={serverUp ? undefined : 'Start the companion server (make dev) to save profiles — or use Export JSON'}>
-            <button data-testid="save" onclick={saveProfile} disabled={!serverUp}>Save</button>
-          </span>
           <button data-testid="export" onclick={exportJson}>Export JSON</button>
-          <span class="save-state" class:save-state--unsaved={unsaved} data-testid="save-state"
-            >{unsaved ? 'Unsaved changes' : 'No unsaved changes'}</span
-          >
         </div>
         <label>
           Load
@@ -1009,20 +1161,22 @@
               </label>
             {/if}
             {#if rendersText(key)}
-              <!-- #188: text size preset. Picking a bigger one widens the widget by the
-                   same ratio so its layout keeps its proportions. -->
-              <label class="num">
+              <!-- #188 / #480: text size in percent. Each value resizes the widget from its
+                   100 geometry (overlay-config rule 41) and applies at once, like the
+                   plate-opacity slider (rule 44a). -->
+              <label class="checkline text-scale-row">
                 text size
                 <HelpTip text={FIELD_HELP.textScale} label="text size" testid="help-text-scale-{key}" />
-                <select
+                <input
+                  type="range"
+                  min={TEXT_SCALE_MIN}
+                  max={TEXT_SCALE_MAX}
+                  step={TEXT_SCALE_STEP}
                   data-testid="text-scale-{key}"
                   value={w.textScale}
-                  onchange={(e) => setTextScale(key, e.currentTarget.value)}
-                >
-                  {#each TEXT_SCALE_PRESETS as preset (preset)}
-                    <option value={preset}>{preset}</option>
-                  {/each}
-                </select>
+                  oninput={(e) => setTextScale(key, Number(e.currentTarget.value))}
+                />
+                <span class="text-scale-value" data-testid="text-scale-value-{key}">{w.textScale}%</span>
               </label>
             {/if}
             {#if widgetSupportsAutoHide(key)}
@@ -1590,6 +1744,113 @@
         </div>
       </section>
 
+      <section class="panel__group" data-testid="event-section">
+        <h2>Event<HelpTip text={FIELD_HELP.eventSection} label="the Event slide" testid="help-event" /></h2>
+        <label>
+          series name
+          <HelpTip text={FIELD_HELP.eventSeries} label="series name" testid="help-event-series" />
+          <input
+            type="text"
+            maxlength={SLIDES_TEXT_MAX_LENGTH}
+            data-testid="event-series"
+            value={config.slides.series}
+            {@attach slidesTextField('series')}
+          />
+        </label>
+        <label>
+          round
+          <HelpTip text={FIELD_HELP.eventRound} label="round" testid="help-event-round" />
+          <input
+            type="text"
+            maxlength={SLIDES_TEXT_MAX_LENGTH}
+            data-testid="event-round"
+            value={config.slides.round}
+            {@attach slidesTextField('round')}
+          />
+        </label>
+        <label>
+          track
+          <HelpTip text={FIELD_HELP.eventTrack} label="track" testid="help-event-track" />
+          <input
+            type="text"
+            maxlength={SLIDES_TEXT_MAX_LENGTH}
+            data-testid="event-track"
+            value={config.slides.track}
+            {@attach slidesTextField('track')}
+          />
+        </label>
+        <label>
+          series logo
+          <HelpTip text={FIELD_HELP.eventLogo} label="series logo" testid="help-event-logo" />
+          <select
+            data-testid="event-logo"
+            value={config.slides.logo}
+            onchange={(e) => setSlidesLogo(e.currentTarget.value)}
+          >
+            <option value="">none</option>
+            {#each serverLogos as logo (logo.name)}
+              <option value={logo.url}>{logo.name}</option>
+            {/each}
+            {#if storedLogoMissing}
+              <option value={config.slides.logo}>{config.slides.logo}</option>
+            {/if}
+          </select>
+        </label>
+        <label title={serverUp ? undefined : 'Start the companion server (make dev) to upload logos'}>
+          upload logo
+          <HelpTip text={FIELD_HELP.eventLogoUpload} label="upload logo" testid="help-event-logo-upload" />
+          <input
+            type="file"
+            accept="image/*"
+            data-testid="event-logo-upload"
+            onchange={onEventLogoUpload}
+            disabled={!serverUp}
+          />
+        </label>
+      </section>
+
+      <!-- The Countdown section (overlay-config rule 77, ADR 0042): the two Countdown keys of
+           `slides`. The series name and logo stay in the Event section. -->
+      <section class="panel__group" data-testid="countdown-section">
+        <h2>Countdown<HelpTip text={FIELD_HELP.countdownSection} label="the Countdown slide" testid="help-countdown" /></h2>
+        <label>
+          race start
+          <HelpTip text={FIELD_HELP.countdownStart} label="race start" testid="help-countdown-start" />
+          <!-- A partly typed value is '' with badInput set: commit nothing, so the stored start
+               stays until the date and the time are complete (ADR 0042, decision 11). -->
+          <input
+            type="datetime-local"
+            step="60"
+            data-testid="countdown-start"
+            value={config.slides.start}
+            onchange={(e) => {
+              if (!e.currentTarget.validity.badInput) {
+                config = editor.setSlidesField(config, 'start', e.currentTarget.value)
+              }
+            }}
+          />
+        </label>
+        <div class="row">
+          <button
+            data-testid="countdown-start-clear"
+            disabled={!config.slides.start}
+            onclick={() => (config = editor.setSlidesField(config, 'start', ''))}>clear</button
+          >
+          <HelpTip text={FIELD_HELP.countdownStartClear} label="clear the race start" testid="help-countdown-start-clear" />
+        </div>
+        <label>
+          starting text
+          <HelpTip text={FIELD_HELP.countdownStartedText} label="starting text" testid="help-countdown-started-text" />
+          <input
+            type="text"
+            maxlength={SLIDES_TEXT_MAX_LENGTH}
+            data-testid="countdown-started-text"
+            value={config.slides.startedText}
+            {@attach slidesTextField('startedText')}
+          />
+        </label>
+      </section>
+
       <section class="panel__group">
         <h2>Producer<HelpTip text={FIELD_HELP.producerSrc} label="the producer feed" testid="help-producer" /></h2>
         <label>
@@ -1656,6 +1917,8 @@
 
 <style>
   .config {
+    /* Rule 76: one fixed bar height, shared with the sticky preview's offset. */
+    --save-bar-h: 3.5rem;
     min-height: 100vh;
     background: #12151c;
     color: #e7ecf3;
@@ -1665,13 +1928,20 @@
      their container's right edge. */
   .config :global(*) {
     box-sizing: border-box;
+    /* A control that the browser scrolls into view (focus, find) stops below the sticky bar. */
+    scroll-margin-top: calc(var(--save-bar-h) + 0.5rem);
   }
+  /* Rule 76: sticky above the controls and their help popovers (HelpTip z-index 20). */
   .config__bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: var(--save-bar-h);
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
+    align-items: center;
     gap: 1rem;
-    padding: 0.75rem 1.25rem;
+    padding: 0 1.25rem;
+    background: #12151c;
     border-bottom: 1px solid #2a3140;
   }
   /* Always-visible orientation copy. Muted and tight so it informs without
@@ -1699,14 +1969,45 @@
     font-size: 0.72rem;
   }
   .config__bar h1 {
+    flex: none;
+    /* The global h1 rule sets a near-black colour for the template's light theme. */
+    color: inherit;
+    white-space: nowrap;
     font-size: 1rem;
     margin: 0;
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
+  /* The status line keeps room for a save error; the profile name gives way first. */
   .config__status {
+    flex: 1 1 12rem;
+    min-width: 4rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 0.8rem;
     color: #9aa7ba;
+  }
+  .config__status:focus-visible {
+    outline: 1px solid #2ed9a6;
+  }
+  /* Rule 78: floats under the bar; the bar (sticky, so positioned) is its containing block. */
+  .config__status-full {
+    position: absolute;
+    top: 100%;
+    left: 1.25rem;
+    right: 1.25rem;
+    padding: 0.5rem 0.75rem;
+    background: #12151c;
+    border: 1px solid #2a3140;
+    color: #e6edf7;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+  }
+  .config__save > .config__profile.config__profile--empty {
+    flex-shrink: 0;
+    color: #7a869a;
+    font-style: italic;
   }
   .config__status--up {
     color: #2ed9a6;
@@ -1720,16 +2021,20 @@
   .save-state--unsaved {
     color: #f5b041;
   }
+  .save-note {
+    font-size: 0.75rem;
+    color: #f5b041;
+  }
   .config__body {
     display: grid;
-    grid-template-columns: 1fr 380px;
+    grid-template-columns: minmax(0, 1fr) 380px;
     gap: 1rem;
     padding: 1rem 1.25rem;
     align-items: start;
   }
   .preview {
     position: sticky;
-    top: 1rem;
+    top: calc(var(--save-bar-h) + 1rem);
   }
   .preview__stage {
     position: relative;
@@ -1832,6 +2137,35 @@
   .row > * {
     min-width: 0;
   }
+  /* The save group keeps one line (so the bar keeps one height). Only the profile name
+     shrinks, with an ellipsis; the other items keep their width so they never overlap. */
+  .config__save {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .config__save > * {
+    flex: none;
+  }
+  .config__save > .config__profile {
+    flex: 0 1 auto;
+    min-width: 3rem;
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+  }
+  /* Rule 79: with an empty name the bar holds the hint and the OBS note. In a narrow window
+     they wrap to up to three lines inside the same bar height; no text is cut. */
+  @media (max-width: 1400px) {
+    .config__save--noname > .save-note {
+      white-space: normal;
+      max-width: 6rem;
+      line-height: 1.2;
+    }
+  }
   .num {
     font-size: 0.7rem;
     text-transform: uppercase;
@@ -1900,9 +2234,16 @@
   }
   /* The slider takes the spare width; the readout keeps a fixed, tabular column so
      dragging it does not shuffle the row. */
-  .plate-row input[type='range'] {
+  .plate-row input[type='range'],
+  .text-scale-row input[type='range'] {
     flex: 1;
     padding: 0;
+  }
+  .text-scale-value {
+    min-width: 2.8rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: #e7ecf3;
   }
   .plate-value {
     min-width: 2.2rem;
