@@ -17,7 +17,7 @@ const THEMES = ['modern', 'vintage80']
 
 // Cuts that are known and tracked, as `key -> the smallest textScale where it is cut`. Remove an
 // entry when its issue closes.
-const KNOWN_CUTS = new Map([])
+const KNOWN_CUTS = new Map()
 const isKnown = (key, size) => size >= (KNOWN_CUTS.get(key) ?? Infinity)
 
 const loadState = (name) =>
@@ -50,13 +50,27 @@ async function cutBoxes(page, state, theme, size) {
       el.setAttribute('data-clipcheck', String(i))
       out.push({
         i: i++,
+        slot: el.closest('[data-widget]')?.getAttribute('data-widget') ?? '',
         key: `${el.className.toString().split(' ')[0] || el.tagName}|${el.textContent.trim().slice(0, 24)}`,
         clip: { x: Math.max(0, r.x - pad), y: Math.max(0, r.y - pad), width: r.width + 2 * pad, height: r.height + 2 * pad },
       })
     }
     return out
   })
-  const shots = () => Promise.all(boxes.map((b) => page.screenshot({ clip: b.clip, animations: 'disabled' })))
+  // Rule 41 makes the slots overlap, and a plate drawn over a cut would hide it. So each box is
+  // shot with every other widget hidden.
+  const shots = async () => {
+    const out = []
+    for (const slot of new Set(boxes.map((b) => b.slot))) {
+      await page.evaluate((s) => {
+        let st = document.getElementById('clipcheck-solo')
+        if (!st) document.head.append((st = Object.assign(document.createElement('style'), { id: 'clipcheck-solo' })))
+        st.textContent = `[data-widget]:not([data-widget="${s}"]) { visibility: hidden !important; }`
+      }, slot)
+      for (const b of boxes) if (b.slot === slot) out[b.i] = await page.screenshot({ clip: b.clip, animations: 'disabled' })
+    }
+    return out
+  }
   const fontSize = await page.evaluate(() => { const e = document.querySelector('.row__name'); return e ? parseFloat(getComputedStyle(e).fontSize) : null })
   expect(boxes.length, 'clipping boxes found').toBeGreaterThan(0)
   const before = await shots()
