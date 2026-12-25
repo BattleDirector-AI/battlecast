@@ -1897,6 +1897,8 @@
   }
   .config__bar h1 {
     flex: none;
+    /* The global h1 rule sets a near-black colour for the template's light theme. */
+    color: inherit;
     white-space: nowrap;
     font-size: 1rem;
     margin: 0;
@@ -1931,7 +1933,7 @@
   }
   .config__body {
     display: grid;
-    grid-template-columns: 1fr 380px;
+    grid-template-columns: minmax(0, 1fr) 380px;
     gap: 1rem;
     padding: 1rem 1.25rem;
     align-items: start;

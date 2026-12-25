@@ -165,4 +165,19 @@ describe('config editor: Save stays in view (rule 76)', () => {
     expect($(bar, 'save-bar-profile')?.textContent.trim()).toBe('sunday')
     expect($(bar, 'unsaved-note')?.textContent.trim()).toBe(NOTE)
   })
+
+  it('gives the page heading the bar colour, not the global near-black heading colour', async () => {
+    const { bar } = await open()
+    const h1 = bar.querySelector('h1')
+
+    expect(h1.textContent.trim()).toBe('battlecast overlay config')
+    expect(declared(h1, 'color')).toBe('inherit')
+  })
+
+  it('lets the preview column shrink so the page fits a narrow window', async () => {
+    const { container } = await open()
+    const body = container.querySelector('.config__body')
+
+    expect(declared(body, 'grid-template-columns')).toBe('minmax(0, 1fr) 380px')
+  })
 })
