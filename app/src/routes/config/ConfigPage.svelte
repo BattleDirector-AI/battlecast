@@ -1736,6 +1736,48 @@
         </label>
       </section>
 
+      <!-- The Countdown section (overlay-config rule 77, ADR 0042): the two Countdown keys of
+           `slides`. The series name and logo stay in the Event section. -->
+      <section class="panel__group" data-testid="countdown-section">
+        <h2>Countdown<HelpTip text={FIELD_HELP.countdownSection} label="the Countdown slide" testid="help-countdown" /></h2>
+        <label>
+          race start
+          <HelpTip text={FIELD_HELP.countdownStart} label="race start" testid="help-countdown-start" />
+          <!-- A partly typed value is '' with badInput set: commit nothing, so the stored start
+               stays until the date and the time are complete (ADR 0042, decision 11). -->
+          <input
+            type="datetime-local"
+            step="60"
+            data-testid="countdown-start"
+            value={config.slides.start}
+            onchange={(e) => {
+              if (!e.currentTarget.validity.badInput) {
+                config = editor.setSlidesField(config, 'start', e.currentTarget.value)
+              }
+            }}
+          />
+        </label>
+        <div class="row">
+          <button
+            data-testid="countdown-start-clear"
+            disabled={!config.slides.start}
+            onclick={() => (config = editor.setSlidesField(config, 'start', ''))}>clear</button
+          >
+          <HelpTip text={FIELD_HELP.countdownStartClear} label="clear the race start" testid="help-countdown-start-clear" />
+        </div>
+        <label>
+          starting text
+          <HelpTip text={FIELD_HELP.countdownStartedText} label="starting text" testid="help-countdown-started-text" />
+          <input
+            type="text"
+            maxlength={SLIDES_TEXT_MAX_LENGTH}
+            data-testid="countdown-started-text"
+            value={config.slides.startedText}
+            {@attach slidesTextField('startedText')}
+          />
+        </label>
+      </section>
+
       <section class="panel__group">
         <h2>Producer<HelpTip text={FIELD_HELP.producerSrc} label="the producer feed" testid="help-producer" /></h2>
         <label>

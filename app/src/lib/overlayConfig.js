@@ -21,6 +21,7 @@
 import { DEFAULT_SRC } from './sseClient.js'
 import { CLASS_TAGS_VALUES } from './classTags.js'
 import { THEME_PRESETS, THEME_MODERN } from './theme.js'
+import { parseStart } from './countdown.js'
 
 /** Config contract version, numbered independently of the app release and the
  *  spec `schemaVersion`. */
@@ -256,7 +257,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   reducedMotion: false,
   // The broadcaster's slide content (overlay-config rule 73, ADR 0041): one top-level section,
   // not a widget, that the Event slide (`/event`) reads. Later slides add their own keys here.
-  slides: { series: '', round: '', track: '', logo: '' },
+  slides: { series: '', round: '', track: '', logo: '', start: '', startedText: 'STARTING NOW' },
 })
 
 /** Lower-third trigger defaults (see docs/decisions/0002-lower-third-widgets.md).
@@ -614,16 +615,23 @@ export function normalizeSlidesText(value) {
   return typeof value === 'string' ? value.trim().slice(0, SLIDES_TEXT_MAX_LENGTH).trim() : ''
 }
 
+/** The Countdown slide's default starting text (overlay-config rule 73, step 6). */
+export const DEFAULT_STARTED_TEXT = 'STARTING NOW'
+
 /** The profile's `slides` section (overlay-config rule 73): the default for a non-object;
- *  series/round/track through `normalizeSlidesText`, `logo` trimmed; every other key kept
- *  unchanged (forward compatibility), except the prototype-polluting ones. */
+ *  series/round/track through `normalizeSlidesText`, `logo` trimmed; `start` kept only as a real
+ *  local `YYYY-MM-DDTHH:MM` (step 5); a blank `startedText` gives the default (step 6); every
+ *  other key kept unchanged (forward compatibility), except the prototype-polluting ones. */
 export function normalizeSlides(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  const start = typeof src.start === 'string' ? src.start.trim() : ''
   const out = {
     series: normalizeSlidesText(src.series),
     round: normalizeSlidesText(src.round),
     track: normalizeSlidesText(src.track),
     logo: typeof src.logo === 'string' ? src.logo.trim() : '',
+    start: parseStart(start) ? start : '',
+    startedText: normalizeSlidesText(src.startedText) || DEFAULT_STARTED_TEXT,
   }
   for (const key of Object.keys(src)) {
     if (!Object.hasOwn(out, key) && !UNSAFE_KEYS.has(key)) out[key] = src[key]
