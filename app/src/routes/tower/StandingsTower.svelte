@@ -1403,10 +1403,10 @@
     background-image:
       linear-gradient(45deg, #0b0e13 25%, transparent 25%, transparent 75%, #0b0e13 75%, #0b0e13),
       linear-gradient(45deg, #0b0e13 25%, #fff 25%, #fff 75%, #0b0e13 75%, #0b0e13);
-    background-size: 8px 8px;
+    background-size: 0.8889em 0.8889em;
     background-position:
       0 0,
-      4px 4px;
+      0.4445em 0.4445em;
   }
   .row__finish--dnf,
   .row__finish--dq {

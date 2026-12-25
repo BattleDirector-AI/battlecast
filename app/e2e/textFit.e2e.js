@@ -12,7 +12,7 @@ import { setWidgetTextScale } from '../src/lib/configEditor.js'
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../spec/v1/fixtures')
 const KEYS = ['tower', 'battle', 'driver', 'qualifying', 'racecontrol', 'onboard', 'updates', 'info', 'weather', 'replay']
 const SIZES = [100, 115, 130, 150, 200]
-const FIXTURE_NAMES = ['race-close-battle', 'qualifying-target', 'qualifying-sector-a', 'race-weather', 'race-events']
+const FIXTURE_NAMES = ['race-close-battle', 'qualifying-target', 'qualifying-sector-a', 'race-weather', 'race-events', 'race-finish']
 const THEMES = ['modern', 'vintage80']
 
 // Cuts that are known and tracked, as `key -> the smallest textScale where it is cut`. Remove an
@@ -148,7 +148,13 @@ for (const theme of THEMES) {
 for (const theme of THEMES) {
   for (const name of ['race-finish', 'race-events']) {
     test(`${name} in ${theme}: DNF and DQ text stays inside its badge at every size`, async ({ page }) => {
-      const state = loadState(name)
+      // One retired car is marked disqualified, so both badges are measured.
+      const parsed = JSON.parse(loadState(name))
+      const dnf = parsed.vehicles.find((v) => v.finish_status === 2)
+      expect(dnf, 'the fixture holds a DNF').toBeTruthy()
+      const dq = parsed.vehicles.find((v) => v !== dnf && v.finish_status !== 1) ?? parsed.vehicles.find((v) => v !== dnf)
+      dq.finish_status = 3
+      const state = JSON.stringify(parsed)
       const spill = {}
       for (const size of SIZES) {
         await page.unrouteAll()
@@ -162,7 +168,8 @@ for (const theme of THEMES) {
             return { text: el.textContent.trim(), over: Math.max(box.left - t.left, t.right - box.right, box.top - t.top, t.bottom - box.bottom) }
           }),
         )
-        expect(badges.length, `badges found at ${size}`).toBeGreaterThan(0)
+        expect(badges.map((b) => b.text).sort(), `a DNF and a DQ badge at ${size}`).toContain('DQ')
+        expect(badges.map((b) => b.text), `a DNF and a DQ badge at ${size}`).toContain('DNF')
         spill[size] = badges.filter((b) => b.over > 0.5).map((b) => `${b.text} by ${b.over.toFixed(1)}px`)
       }
       expect(spill, 'badge text outside its badge at each textScale').toEqual({ 100: [], 115: [], 130: [], 150: [], 200: [] })
