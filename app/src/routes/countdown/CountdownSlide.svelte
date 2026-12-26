@@ -4,6 +4,7 @@
   // local date and time. At the start a starting line replaces the timer and stays. It renders
   // profile data only, and it has no entrance or exit of its own (rule 138).
   import { parseStart, remainingSeconds, formatCountdown } from '../../lib/countdown.js'
+  import { DEFAULT_STARTED_TEXT } from '../../lib/overlayConfig.js'
 
   /** @type {{ slides: { series: string, logo: string, start: string, startedText: string } }} */
   let { slides } = $props()
@@ -48,7 +49,7 @@
     {#if remaining > 0}
       <div class="countdown__timer" data-testid="countdown-timer">{formatCountdown(remaining)}</div>
     {:else}
-      <div class="countdown__started" data-testid="countdown-started">{slides.startedText}</div>
+      <div class="countdown__started" data-testid="countdown-started">{slides?.startedText || DEFAULT_STARTED_TEXT}</div>
     {/if}
   {/if}
 </div>
