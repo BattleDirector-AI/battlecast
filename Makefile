@@ -4,7 +4,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install dev dev-live dev-app dev-mock dev-server build exe test lint spec-lint spec-lint-update
+.PHONY: help install dev dev-live dev-app dev-mock dev-server build exe test test-layout lint spec-lint spec-lint-update
 
 # Optional single-phase lock for the mock producer, for eye-testing one session type:
 #   make dev PHASE=race        (full stack, mock locked to the race)
@@ -42,6 +42,10 @@ exe: ## Build the packaged Windows binary (packaging/build/battlecast.exe). Need
 
 test: ## Run the app test suite
 	npm --prefix app test
+
+test-layout: ## Check the real layout in headless Chromium (builds the app first)
+	npm --prefix app run build
+	npm --prefix app run test:layout
 
 lint: ## Lint the app
 	npm --prefix app run lint
