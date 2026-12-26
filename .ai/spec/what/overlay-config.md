@@ -277,20 +277,23 @@ Decision record: `docs/decisions/0001-overlay-config-and-asset-persistence.md`; 
 ### Event slide content
 
 The profile's `slides` section holds the slide content that the broadcaster types. The Event
-slide (`widgets.md` rules 123–130), the Countdown slide (`widgets.md` rules 131–141) and the
-Schedule slide (`widgets.md` rules 142–150) show it.
+slide (`widgets.md` rules 123–130), the Countdown slide (`widgets.md` rules 131–141), the
+Schedule slide (`widgets.md` rules 142–150) and the Intro slide (`widgets.md` rules 151–158) show
+it.
 The section is one place for the content of the event slides, so each event slide reads the same
 series name and logo. The producer's `event` object (`protocol-contract.md` rule 23) is a
 different thing. No rule in this section reads it. Decision records:
 `docs/decisions/0041-event-slide-shared-slides-section.md`,
 `docs/decisions/0042-countdown-slide-local-start-and-zero.md`,
-`docs/decisions/0044-schedule-slide-picked-next-round.md`.
+`docs/decisions/0044-schedule-slide-picked-next-round.md`,
+`docs/decisions/0045-intro-slide-one-line-per-person.md`.
 
 73. **`slides`** is one profile section at the top level of the profile, not a widget and not a
     per-widget knob. Its default has these keys:
     - `series`, `round`, `track`, `logo` and `start` are `''`.
     - `startedText` is `'STARTING NOW'`.
     - `schedule` is `[]`, `scheduleNext` is `1` and `scheduleHeading` is `'SCHEDULE'`.
+    - `crew` is `[]` and `crewHeading` is `'BROADCAST TEAM'`.
 
     Normalization does these steps:
     1. A `slides` that is absent, null, an array, or not an object gives the default.
@@ -329,10 +332,16 @@ different thing. No rule in this section reads it. Decision records:
        gives `1`. The value N + 1 means that all rounds are done.
     9. `scheduleHeading` is the heading of the Schedule slide. It is text, as in step 2. When step 2
        gives `''`, it gives the default `'SCHEDULE'`.
+    10. `crew` is the list of people of the Intro slide. A value that is not an array gives `[]`.
+        Each person becomes `{ role, name }`, and each of the two is text, as in step 2.
+        Normalization drops an entry that is not an object, and a person with an empty `name`. Then
+        it keeps the first 12 people.
+    11. `crewHeading` is the heading of the Intro slide. It is text, as in step 2. When step 2 gives
+        `''`, it gives the default `'BROADCAST TEAM'`.
 
     Normalizing `slides` changes no other part of the profile. A profile without `slides` renders
     at its saved geometry, and `configVersion` stays `"1"` (rule 2). The standalone `/event`,
-    `/countdown` and `/schedule` routes read `slides` from the loaded profile. Each of them also writes
+    `/countdown`, `/schedule` and `/intro` routes read `slides` from the loaded profile. Each of them also writes
     `data-motion` (rule 10) and `data-theme` (rule 59) from the URL and its profile, as the other
     render pages do. A live reload (rule 22) applies a changed `slides`, motion or preset at once.
 74. **The editor's Event section** is part of rule 14's control surface. It is a section of its
@@ -492,6 +501,49 @@ only the three Schedule keys. Decision record:
     - The rounds before the next round show as done.
     - The slide does not read the dates. The broadcaster must change the next round after each
       event.
+
+### Intro slide content
+
+The Intro slide (`widgets.md` rules 151–158) reads `slides.series`, `slides.logo`, `slides.crew` and
+`slides.crewHeading` (rule 73). The broadcaster types the series name and the logo in the Event
+section (rules 74–75). The Intro section holds only the two Intro keys. Decision record:
+`docs/decisions/0045-intro-slide-one-line-per-person.md`.
+
+81. **The editor's Intro section** is part of rule 14's control surface. It is a section of its own
+    (`data-testid="intro-section"`), in no widget row, with the heading **Intro**. It comes directly
+    after the Schedule section. The heading carries help behind an ⓘ (`data-testid="help-intro"`).
+    The section holds these controls, in this order:
+    1. **heading**, a text input (`data-testid="intro-heading"`, `maxlength` 80),
+    2. for each person, a row with a **role** input (`data-testid="intro-role-{i}"`), a **name**
+       input (`data-testid="intro-name-{i}"`) and a **remove** button
+       (`data-testid="intro-remove-{i}"`). `{i}` is the place of the person, counted from 0,
+    3. the new person: a role input (`data-testid="intro-new-role"`), a name input
+       (`data-testid="intro-new-name"`) and an **Add** button (`data-testid="intro-add"`).
+
+    The role and name inputs are text inputs with a `maxlength` of 80. The section has no control
+    for the series name or the logo.
+    - **Text inputs.** The heading and the inputs of each stored person show the stored text. They
+      commit on Enter or when focus leaves them, as the Event section's text inputs do (rule 74).
+      The commit writes the text normalized as rule 73 says. So a blank heading commits as
+      `'BROADCAST TEAM'`, and a blank role commits as `''`.
+    - **A blank name.** A commit that makes the name of a stored person empty changes nothing. The
+      input then shows the stored name again. To remove a person, the broadcaster uses the button.
+    - **Add.** The button adds a person with the two new texts to the end of the list. It then
+      empties the two inputs. When the new name is blank, it adds nothing and keeps the two texts.
+      Enter in one of the two inputs does the same as the button. The button is disabled while the
+      list has 12 people.
+    - **Remove.** The button removes its person, and the people after that person move one place
+      earlier.
+    - Save writes the stored `slides`. The section never changes another key of `slides`.
+    - The controls have help behind an ⓘ: `help-intro-heading` for the heading, and
+      `help-intro-crew` for the rows and the new person (rules 16, 19).
+
+    The `/config` preview does not show the Intro slide. So the help behind `help-intro` says these
+    things (rule 21):
+    - The Intro slide is its own Browser Source, at `/intro` with the profile's `?profile=`.
+    - It fills the screen on a solid board. The editor preview does not show it.
+    - It shows the series name and the logo from the Event section.
+    - With no people, the slide shows no heading and no names.
 
 ### Weather
 
@@ -899,7 +951,7 @@ only the three Schedule keys. Decision record:
       render page, `modern` included.
     - Every render page writes the attribute: `/all`, and the standalone `/tower`, `/battle`,
       `/driver`, `/qualifying`, `/grid`, `/results`, `/event`, `/countdown`, `/schedule`,
-      `/logos`, `/updates`, `/info`,
+      `/intro`, `/logos`, `/updates`, `/info`,
       `/weather`, `/racecontrol` and `/replay`. Each page uses the URL and its profile on the first load, and
       again on each live reload (rule 22). A changed preset applies at once, with no transition.
     - A preset from the profile applies when the profile has loaded. Until then, a page without

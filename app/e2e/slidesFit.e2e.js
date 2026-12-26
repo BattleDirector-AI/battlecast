@@ -1,4 +1,5 @@
-// The Schedule slide has room for 24 rounds on a 1920 x 1080 page (widgets.md rule 146).
+// The Schedule slide has room for 24 rounds on a 1920 x 1080 page (widgets.md rule 146), and the
+// Intro slide for 12 people (rule 154).
 // Real Chromium layout: happy-dom does none. CI job: `layout`.
 import { test, expect } from '@playwright/test'
 import { THEME_PRESETS } from '../src/lib/theme.js'
@@ -31,5 +32,21 @@ for (const preset of THEME_PRESETS) {
     const lefts = await page.locator('[data-testid="schedule-track"]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().x))
     expect(new Set(lefts.slice(0, 12).map(Math.round)).size, 'tracks 1 to 12 share a left edge').toBe(1)
     expect(new Set(lefts.slice(12).map(Math.round)).size, 'tracks 13 to 24 share a left edge').toBe(1)
+  })
+
+  test(`/intro in ${preset}: 12 people fit the page, with roles and names in line`, async ({ page }) => {
+    const crew = Array.from({ length: 12 }, (_, i) => ({ role: i % 3 ? 'Commentator' : '', name: `Person number ${i + 1}` }))
+    await page.route('**/api/profiles/**', (r) =>
+      r.fulfill({ json: { slides: { series: 'GT World Cup', logo: LOGO, crew }, theme: { preset } } }),
+    )
+    await page.goto('/intro?profile=t')
+    await expect(page.locator('[data-testid="intro-person"]')).toHaveCount(12)
+    await expect(page.locator('[data-testid="intro-logo"]')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(1080)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920)
+    const lefts = await page.locator('[data-testid="intro-name"]').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().x)))
+    expect(new Set(lefts).size, 'the names share a left edge').toBe(1)
   })
 }

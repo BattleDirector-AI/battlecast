@@ -131,6 +131,8 @@ describe('the countdown keys leave the rest of the section alone (rule 73, step 
       schedule: [],
       scheduleNext: 1,
       scheduleHeading: 'SCHEDULE',
+      crew: [],
+      crewHeading: 'BROADCAST TEAM',
       sponsors: [{ round: 1 }],
     })
   })

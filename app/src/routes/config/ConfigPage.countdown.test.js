@@ -230,6 +230,8 @@ describe('config editor: the Countdown section (rule 77)', () => {
       schedule: [],
       scheduleNext: 1,
       scheduleHeading: 'SCHEDULE',
+      crew: [],
+      crewHeading: 'BROADCAST TEAM',
       guests: ['A'],
     })
   })

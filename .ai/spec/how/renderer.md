@@ -39,6 +39,8 @@ The Vite + Svelte 5 frontend that renders every overlay. Behavioral rules: `what
 | `src/routes/countdown/CountdownPage.svelte` | — | Standalone `/countdown` route, a copy of `EventPage`'s profile wiring: `loadConfig(location.search)` + `watchConfig`, then `applyMotion` and `applyTheme`. It imports no `sseClient`. |
 | `src/routes/schedule/ScheduleSlide.svelte` | prop `slides` (the normalized profile `slides` section) | The Schedule slide (`what/widgets.md` rules 142–150): root `.schedule` (`data-testid="schedule-slide"`), then `.schedule__logo` (`img`), `.schedule__series`, `.schedule__heading` and `.schedule__list` (an `ol`). Each row is `li.schedule__row` with `data-state`, holding `.schedule__number`, `.schedule__date`, `.schedule__track` and `.schedule__marker`. The row always renders its four cells, and an empty cell has no text. The list has `data-columns` (`1` or `2`) and an inline `--schedule-rows`, which is the smaller of the number of rounds and 12. The logo's failed flag works as `EventSlide`'s does. No clock, no Svelte transition, no CSS `transition` or `animation`. |
 | `src/routes/schedule/SchedulePage.svelte` | — | Standalone `/schedule` route, a copy of `EventPage`'s profile wiring. It imports no `sseClient`. |
+| `src/routes/intro/IntroSlide.svelte` | prop `slides` (the normalized profile `slides` section) | The Intro slide (`what/widgets.md` rules 151–158): root `.intro` (`data-testid="intro-slide"`), then `.intro__logo` (`img`), `.intro__series`, `.intro__heading` and `.intro__crew` (a `ul`). Each row is `li.intro__person`, holding `.intro__role` and `.intro__name`. The row always renders both cells. The logo's failed flag works as `EventSlide`'s does. No Svelte transition, no CSS `transition` or `animation`. |
+| `src/routes/intro/IntroPage.svelte` | — | Standalone `/intro` route, a copy of `EventPage`'s profile wiring. It imports no `sseClient`. |
 | `src/routes/all/AllView.svelte` | — | Composes configured widgets onto the scaled canvas by `z`. |
 | `src/routes/{tower,battle,driver,qualifying,racecontrol,onboard,logos,grid,results,config}/` | `<Name>Page.svelte` + widget | One directory per route. |
 | `src/design/` | `tokens/*.css`, `format.js`, `classMeta.js`, `ClassChip.svelte`, `IntensityMeter.svelte`, `sessionProgress.js` | Design tokens + shared presentational primitives. Each token file holds the `modern` values on `:root` and, after them, one `[data-theme="vintage70"]` and one `[data-theme="vintage80"]` block overriding them (ADR 0026). |
@@ -68,7 +70,7 @@ The Vite + Svelte 5 frontend that renders every overlay. Behavioral rules: `what
 ## Key Abstractions
 
 - **Pathname routing, not a router.** OBS launches each widget by URL, so `App.svelte` is a manual
-  `{#if path === …}` dispatch. `/results`, `/grid`, `/event`, `/countdown` and `/schedule`
+  `{#if path === …}` dispatch. `/results`, `/grid`, `/event`, `/countdown`, `/schedule` and `/intro`
   are full-bleed but opaque (takeover slides). So they are in `FULL_BLEED_ROUTES` but not in `OVERLAY_ROUTES`, which forces
   transparency.
 - **One motion source of truth.** `data-motion` on `<html>` is read identically by CSS
@@ -666,6 +668,26 @@ The Vite + Svelte 5 frontend that renders every overlay. Behavioral rules: `what
     `ScheduleSlide.vintage.test.js` reads these rules from the component source, as
     `EventSlide.vintage.test.js` does. happy-dom does no layout, so
     `app/e2e/slidesFit.e2e.js` (CI job `layout`) checks rule 146 in Chromium.
+  - **Intro slide** (`what/widgets.md` rules 156–158,
+    `docs/decisions/0045-intro-slide-one-line-per-person.md`), in the `<style>` of
+    `IntroSlide.svelte`, with the same preset scopes as the Event slide.
+    - Base (`modern`) rules: `.intro`, `.intro__logo`, `.intro__series` and `.intro__heading` have
+      the same declarations as their `.schedule` counterparts. `.intro__person` is
+      `display: grid`, `grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)`,
+      `column-gap: var(--bc-space-5)` and `min-height: var(--bc-row-standard)`. `.intro__role` is `text-align: right` and
+      `color: var(--bc-text-3)`. It sets no `font-family`. `.intro__name` is `text-align: left`,
+      `font-family: var(--bc-font-display)` and `font-size: var(--bc-size-name)`.
+    - `vintage70`, exactly: `.intro` is `background: var(--bc-plate-solid)`. `.intro__series` is
+      `box-shadow: inset 0 -4px 0 var(--bc-accent)`. `.intro__heading` is
+      `color: var(--bc-subhead)`. No other rule in the component names `--bc-accent`.
+    - `vintage80`, exactly: `.intro` is `background: var(--bc-plate-solid)`. `.intro__series` is
+      `background: var(--bc-header)`, `box-shadow: 0 0 0 6px var(--bc-header)` and
+      `color: var(--bc-text-2)`. `.intro__heading` is `color: var(--bc-text-2)`.
+    - The component has no `transition` or `animation` property, no `@keyframes`, and no Svelte
+      `transition:`, `in:` or `out:` directive (rule 155).
+
+    `IntroSlide.vintage.test.js` reads these rules from the component source.
+    `app/e2e/slidesFit.e2e.js` checks rule 154 in Chromium.
   - **Info panel** (`what/widgets.md` rules 101–102, `docs/decisions/0034-info-panel-vintage-pass.md`),
     in `InfoPanel.svelte`'s `<style>`, exactly these themed declarations and no others, every
     one under the `:global([data-theme='vintage70'])` or `:global([data-theme='vintage80'])`
