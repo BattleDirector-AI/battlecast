@@ -145,6 +145,9 @@ describe('config editor: the Event section (rule 74)', () => {
       logo: '',
       start: '',
       startedText: 'STARTING NOW',
+      schedule: [],
+      scheduleNext: 1,
+      scheduleHeading: 'SCHEDULE',
     })
   })
 

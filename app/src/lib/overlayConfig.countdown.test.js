@@ -119,7 +119,7 @@ describe('the countdown keys leave the rest of the section alone (rule 73, step 
       logo: '/logos/a.png',
       start: '2026-11-20T19:00Z',
       startedText: 'Green flag',
-      schedule: [{ round: 1 }],
+      sponsors: [{ round: 1 }],
     })
     expect(out).toEqual({
       series: 'GT Cup',
@@ -128,7 +128,10 @@ describe('the countdown keys leave the rest of the section alone (rule 73, step 
       logo: '/logos/a.png',
       start: '',
       startedText: 'Green flag',
-      schedule: [{ round: 1 }],
+      schedule: [],
+      scheduleNext: 1,
+      scheduleHeading: 'SCHEDULE',
+      sponsors: [{ round: 1 }],
     })
   })
 })

@@ -214,7 +214,7 @@ describe('config editor: the Countdown section (rule 77)', () => {
   it('never changes another key of slides', async () => {
     const container = await mountEditor({
       profile: {
-        slides: { series: 'GT Cup', round: 'Round 3', track: 'Spa', logo: '/logos/a.png', crew: ['A'] },
+        slides: { series: 'GT Cup', round: 'Round 3', track: 'Spa', logo: '/logos/a.png', guests: ['A'] },
       },
     })
     section(container)
@@ -227,7 +227,10 @@ describe('config editor: the Countdown section (rule 77)', () => {
       logo: '/logos/a.png',
       start: '2026-11-20T19:00',
       startedText: 'Lights out',
-      crew: ['A'],
+      schedule: [],
+      scheduleNext: 1,
+      scheduleHeading: 'SCHEDULE',
+      guests: ['A'],
     })
   })
 })
