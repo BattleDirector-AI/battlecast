@@ -352,6 +352,15 @@ instead of snapping to the default layout (#353). The first failed tick after a 
   attachment (`slidesTextField('startedText')`). `setSlidesField` normalizes through
   `normalizeSlides`, so rule 73's steps 5 and 6 apply on each commit. The help copy keys in
   `FIELD_HELP` are `countdownSection`, `countdownStart`, `countdownStartClear` and `countdownStartedText`.
+- **The Schedule section** (`what/overlay-config.md` rules 73 and 80) sits directly after the
+  Countdown section. `configEditor.js` has `addScheduleRound(config, { date, track })`,
+  `setScheduleRound(config, index, field, text)` and `removeScheduleRound(config, index)`. Each
+  returns a new config through `normalizeSlides`. `removeScheduleRound` subtracts 1 from
+  `scheduleNext` when the round is before the next round. `setScheduleRound` changes nothing
+  when the commit leaves the round with no text. The heading and the next round use `setSlidesField`. The
+  new-round inputs are local UI state until **Add**, as the new info line is. `SCHEDULE_MAX` (24)
+  is in `overlayConfig.js`. The help copy keys in `FIELD_HELP` are `scheduleSection`,
+  `scheduleHeading`, `scheduleRounds` and `scheduleNext`.
 - **Drag listeners live on `window`,** attached in `startDrag` and removed in `endDrag`, so a pointer
   that leaves the preview box still tracks and still releases. There are four — `pointermove` →
   `onDrag`, `pointerup` → `onPointerEnd`, `pointercancel` → `onPointerEnd`, `blur` → `endDrag` —

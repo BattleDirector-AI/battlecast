@@ -277,16 +277,21 @@ Decision record: `docs/decisions/0001-overlay-config-and-asset-persistence.md`; 
 ### Event slide content
 
 The profile's `slides` section holds the slide content that the broadcaster types. The Event
-slide (`widgets.md` rules 123–130) and the Countdown slide (`widgets.md` rules 131–141) show it.
+slide (`widgets.md` rules 123–130), the Countdown slide (`widgets.md` rules 131–141) and the
+Schedule slide (`widgets.md` rules 142–150) show it.
 The section is one place for the content of the event slides, so each event slide reads the same
 series name and logo. The producer's `event` object (`protocol-contract.md` rule 23) is a
 different thing. No rule in this section reads it. Decision records:
 `docs/decisions/0041-event-slide-shared-slides-section.md`,
-`docs/decisions/0042-countdown-slide-local-start-and-zero.md`.
+`docs/decisions/0042-countdown-slide-local-start-and-zero.md`,
+`docs/decisions/0044-schedule-slide-picked-next-round.md`.
 
 73. **`slides`** is one profile section at the top level of the profile, not a widget and not a
-    per-widget knob. Its default is
-    `{ series: '', round: '', track: '', logo: '', start: '', startedText: 'STARTING NOW' }`.
+    per-widget knob. Its default has these keys:
+    - `series`, `round`, `track`, `logo` and `start` are `''`.
+    - `startedText` is `'STARTING NOW'`.
+    - `schedule` is `[]`, `scheduleNext` is `1` and `scheduleHeading` is `'SCHEDULE'`.
+
     Normalization does these steps:
     1. A `slides` that is absent, null, an array, or not an object gives the default.
     2. `series`, `round` and `track` are each text. A string is trimmed, then cut to its first 80
@@ -294,7 +299,7 @@ different thing. No rule in this section reads it. Decision records:
        gives `''`. So `'  GT World Cup  '` gives `'GT World Cup'`, and `3` gives `''`.
     3. `logo` is the URL of an image. A string is trimmed. A value that is not a string gives
        `''`. Normalization does not check that the URL loads.
-    4. Normalization keeps every key of an object `slides` that steps 2, 3, 5 and 6 do not name.
+    4. Normalization keeps every key of an object `slides` that the other steps do not name.
        It keeps the value unchanged. It drops `__proto__`, `constructor` and `prototype`. So a
        profile that a later version saved keeps its other slide content through a load, an edit
        and a save.
@@ -313,10 +318,21 @@ different thing. No rule in this section reads it. Decision records:
     6. `startedText` is the text that the Countdown slide shows at the start. It is text, as in
        step 2. When step 2 gives `''`, it gives the default `'STARTING NOW'`. So `'  Lights out  '`
        gives `'Lights out'`, and `'   '`, `''`, `null` and `5` give `'STARTING NOW'`.
+    7. `schedule` is the list of rounds of the Schedule slide. A value that is not an array gives
+       `[]`. Each round becomes `{ date, track }`, and each of the two is text, as in step 2.
+       Normalization drops these entries: an entry that is not an object, and a round with an
+       empty `date` and an empty `track`. Then it keeps the first 24 rounds. The date is text, so
+       `'14–15 Nov'` is a date.
+    8. `scheduleNext` is the number of the next round, counted from 1 in the list that step 7
+       gives. Let N be the number of rounds in that list. A valid number (rule 6) that is a whole
+       number from 1 to N + 1 stays. A whole number more than N + 1 gives N + 1. Every other value
+       gives `1`. The value N + 1 means that all rounds are done.
+    9. `scheduleHeading` is the heading of the Schedule slide. It is text, as in step 2. When step 2
+       gives `''`, it gives the default `'SCHEDULE'`.
 
     Normalizing `slides` changes no other part of the profile. A profile without `slides` renders
-    at its saved geometry, and `configVersion` stays `"1"` (rule 2). The standalone `/event` and
-    `/countdown` routes read `slides` from the loaded profile. Each of them also writes
+    at its saved geometry, and `configVersion` stays `"1"` (rule 2). The standalone `/event`,
+    `/countdown` and `/schedule` routes read `slides` from the loaded profile. Each of them also writes
     `data-motion` (rule 10) and `data-theme` (rule 59) from the URL and its profile, as the other
     render pages do. A live reload (rule 22) applies a changed `slides`, motion or preset at once.
 74. **The editor's Event section** is part of rule 14's control surface. It is a section of its
@@ -417,6 +433,65 @@ Decision record: `docs/decisions/0042-countdown-slide-local-start-and-zero.md`.
     - The time is the local time of the PC that runs the Browser Source.
     - A reload of the Browser Source does not restart the countdown.
     - A start in the past shows the starting text.
+
+### Schedule slide content
+
+The Schedule slide (`widgets.md` rules 142–150) reads `slides.series`, `slides.logo`,
+`slides.schedule`, `slides.scheduleNext` and `slides.scheduleHeading` (rule 73). The broadcaster
+types the series name and the logo in the Event section (rules 74–75). The Schedule section holds
+only the three Schedule keys. Decision record:
+`docs/decisions/0044-schedule-slide-picked-next-round.md`.
+
+80. **The editor's Schedule section** is part of rule 14's control surface. It is a section of its
+    own (`data-testid="schedule-section"`), in no widget row, with the heading **Schedule**. It
+    comes directly after the Countdown section. The heading carries help behind an ⓘ
+    (`data-testid="help-schedule"`). The section holds these controls, in this order:
+    1. **heading**, a text input (`data-testid="schedule-heading"`, `maxlength` 80),
+    2. for each round, a row with a **date** input (`data-testid="schedule-date-{i}"`), a **track**
+       input (`data-testid="schedule-track-{i}"`) and a **remove** button
+       (`data-testid="schedule-remove-{i}"`). `{i}` is the place of the round, counted from 0,
+    3. the new round: a date input (`data-testid="schedule-new-date"`), a track input
+       (`data-testid="schedule-new-track"`) and an **Add** button (`data-testid="schedule-add"`),
+    4. **next round**, a select (`data-testid="schedule-next"`).
+
+    The date and track inputs are text inputs with a `maxlength` of 80. The section has no control
+    for the series name or the logo.
+    - **Text inputs.** The heading and the inputs of each stored round show the stored text. They
+      commit on Enter or when focus leaves them, as the Event section's text inputs do (rule 74).
+      The commit writes the text normalized as rule 73 says. So a blank heading commits as
+      `'SCHEDULE'`.
+    - **Add.** The button adds a round with the two new texts to the end of the list. It then
+      empties the two inputs. When both texts are blank, it adds nothing. Enter in one of the two
+      inputs does the same as the button. The button is disabled while the list has 24 rounds.
+    - **A blank round.** A commit that makes the date and the track of a stored round both empty
+      changes nothing. The input then shows the stored text again. To remove a round, the
+      broadcaster uses the button.
+    - **Remove.** The button removes its round, and the rounds after it move one place earlier.
+    - **The next round.** The select has one option for each round, with the round number as its
+      value. Its text is the round number, then the date and the track that are not empty, with
+      ` · ` between the parts. Example: `2 · 14–15 Nov · Monza`. After the rounds there is the option
+      **All rounds done**, with the value N + 1. The select shows the stored `scheduleNext`, and a
+      choice writes it. The select is disabled while there are no rounds.
+    - **The next round stays the same round.** When the broadcaster removes a round before the next
+      round, the editor subtracts 1 from `scheduleNext`. When the broadcaster removes the next
+      round, the round after it becomes the next round. When there is no round after it, all rounds
+      are done. When all rounds are done, they stay done after a removal. A new round after them
+      becomes the next round.
+    - Save writes the stored `slides`. The section never changes another key of `slides`.
+    - Each control has its own help behind an ⓘ: `help-schedule-heading`, `help-schedule-rounds`
+      for the rows and the new round, and `help-schedule-next` (rules 16, 19).
+
+    The `/config` preview does not show the Schedule slide. So the help behind `help-schedule` says
+    these things (rule 21):
+    - The Schedule slide is its own Browser Source, at `/schedule` with the profile's `?profile=`.
+    - It fills the screen on a solid board. The editor preview does not show it.
+    - It shows the series name and the logo from the Event section.
+    - With no rounds, the slide shows no heading and no list.
+
+    The help behind `help-schedule-next` says these things:
+    - The rounds before the next round show as done.
+    - The slide does not read the dates. The broadcaster must change the next round after each
+      event.
 
 ### Weather
 
@@ -823,7 +898,8 @@ Decision record: `docs/decisions/0042-countdown-slide-local-start-and-zero.md`.
       `<html data-theme="modern"|"vintage70"|"vintage80">`. The attribute is always present on a
       render page, `modern` included.
     - Every render page writes the attribute: `/all`, and the standalone `/tower`, `/battle`,
-      `/driver`, `/qualifying`, `/grid`, `/results`, `/event`, `/countdown`, `/logos`, `/updates`, `/info`,
+      `/driver`, `/qualifying`, `/grid`, `/results`, `/event`, `/countdown`, `/schedule`,
+      `/logos`, `/updates`, `/info`,
       `/weather`, `/racecontrol` and `/replay`. Each page uses the URL and its profile on the first load, and
       again on each live reload (rule 22). A changed preset applies at once, with no transition.
     - A preset from the profile applies when the profile has loaded. Until then, a page without
