@@ -104,6 +104,34 @@ const RULES = [...STYLE.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
 const decl = (selector, prop) =>
   RULES.findLast((r) => r.selectors.includes(selector) && r.decls.has(prop))?.decls.get(prop)
 
+describe('the default layout has exactly the label overlaps rule 65 names', () => {
+  // The label width depends on the font, and happy-dom measures no text. So the check runs at a
+  // width narrower and a width wider than any 22px capital text: the overlaps are the same at both.
+  const LABEL_H = 24
+  const SIDE_PADDING = 16
+  const overlaps = (charWidth) => {
+    const visible = Object.entries(DEFAULT_CONFIG.widgets).filter(([, w]) => w.visible)
+    const out = {}
+    for (const [key, w] of visible) {
+      expect(w.y, `${key}'s label sits above its box`).toBeGreaterThanOrEqual(LABEL_H)
+      const right = w.x + key.length * charWidth + SIDE_PADDING
+      const hit = visible
+        .filter(([k, o]) => k !== key && w.x < o.x + o.w && right > o.x && w.y - LABEL_H < o.y + o.h && w.y > o.y)
+        .map(([k]) => k)
+      if (hit.length) out[key] = hit.sort()
+    }
+    return out
+  }
+
+  it.each([8, 24])('with %i px for each character', (charWidth) => {
+    expect(overlaps(charWidth)).toEqual({
+      weather: ['racecontrol'],
+      qualifying: ['tower'],
+      driver: ['qualifying', 'tower'],
+    })
+  })
+})
+
 describe('the key label sits above its widget unless the widget is at the canvas top (rule 65)', () => {
   it('in the default layout every visible label sits above its widget, at x and y − 24', async () => {
     const { container: c } = render(ConfigPage)

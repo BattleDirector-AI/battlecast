@@ -1965,13 +1965,16 @@
     line-height: 1.5;
   }
   .section-note code {
+    /* The global code rule sets a near-white chip in a light OS theme. */
+    background: #232a36;
     color: #cbd5e3;
     font-size: 0.72rem;
   }
   .config__bar h1 {
     flex: none;
-    /* The global h1 rule sets a near-black colour for the template's light theme. */
+    /* The global h1 rule sets the template's font and, in a light OS theme, a near-black colour. */
     color: inherit;
+    font-family: inherit;
     white-space: nowrap;
     font-size: 1rem;
     margin: 0;
@@ -2100,6 +2103,7 @@
     padding: 0.75rem 0.9rem;
   }
   .panel__group h2 {
+    font-family: inherit;
     font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;

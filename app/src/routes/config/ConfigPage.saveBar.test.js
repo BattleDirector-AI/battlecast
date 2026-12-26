@@ -326,6 +326,37 @@ describe('config editor: a cut status text opens in full (rule 78)', () => {
     expect(box()?.textContent.trim()).toBe(FULL)
   })
 
+  it('opens on keyboard focus after a touch press on another control', async () => {
+    const { container, bar } = await open()
+    await failLongSave(container, bar)
+    const status = cutStatus(bar, true)
+
+    // The press is on Save, not on the status line, so no status click clears the touch flag.
+    await tap($(bar, 'save'))
+    cutStatus(bar, true)
+    await fireEvent.keyDown($(bar, 'save'), { key: 'Tab', shiftKey: true })
+    status.focus()
+    await settle()
+    expect(box()?.textContent.trim(), 'a key press after a touch does not open the box').toBe(
+      $(bar, 'status').textContent.trim(),
+    )
+  })
+
+  it('closes when a new status text that fits replaces the cut one', async () => {
+    const { container, bar } = await open()
+    await failLongSave(container, bar)
+    const status = cutStatus(bar, true)
+    await hover(status)
+    expect(box()?.textContent.trim()).toBe(FULL)
+
+    // The pointer stays on the status line; only the text changes.
+    cutStatus(bar, false)
+    await fireEvent.click($(bar, 'save'))
+    await settle()
+    expect($(bar, 'status').textContent).toBe('Saved profile "race".')
+    expect(box(), 'the box stays open for a text that fits').toBeNull()
+  })
+
   it('floats over the page: the bar keeps its height and no ancestor clips the box', async () => {
     const { container, bar } = await open()
     await failLongSave(container, bar)
