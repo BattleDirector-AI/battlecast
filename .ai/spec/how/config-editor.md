@@ -361,6 +361,12 @@ instead of snapping to the default layout (#353). The first failed tick after a 
   new-round inputs are local UI state until **Add**, as the new info line is. `SCHEDULE_MAX` (24)
   is in `overlayConfig.js`. The help copy keys in `FIELD_HELP` are `scheduleSection`,
   `scheduleHeading`, `scheduleRounds` and `scheduleNext`.
+- **The Intro section** (`what/overlay-config.md` rules 73 and 81) sits directly after the Schedule
+  section and works the same way. `configEditor.js` has `addCrewMember(config, { role, name })`,
+  `setCrewMember(config, index, field, text)` and `removeCrewMember(config, index)`.
+  `setCrewMember` changes nothing when the new name is blank. `CREW_MAX` (12) is in
+  `overlayConfig.js`. The help copy keys in `FIELD_HELP` are `introSection`, `introHeading` and
+  `introCrew`.
 - **Drag listeners live on `window`,** attached in `startDrag` and removed in `endDrag`, so a pointer
   that leaves the preview box still tracks and still releases. There are four — `pointermove` →
   `onDrag`, `pointerup` → `onPointerEnd`, `pointercancel` → `onPointerEnd`, `blur` → `endDrag` —

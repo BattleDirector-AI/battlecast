@@ -20,6 +20,8 @@ const EMPTY = {
   schedule: [],
   scheduleNext: 1,
   scheduleHeading: 'SCHEDULE',
+  crew: [],
+  crewHeading: 'BROADCAST TEAM',
 }
 /** The normalized section; fails with a message that names the gap rather than a null deref. */
 function sectionOf(cfg) {
@@ -101,12 +103,12 @@ describe('slides logo (rule 73, step 3)', () => {
 
 describe('slides forward compatibility (rule 73, step 4)', () => {
   it('keeps every other key of slides with its value unchanged', () => {
-    // `start` and `schedule` are known keys (steps 5 and 7), so the unknown keys here are others.
+    // `start`, `schedule` and `crew` are known keys (steps 5, 7 and 10), so the unknown keys here are others.
     const sponsors = [{ round: 1, name: 'Acme' }]
-    const out = ev({ series: 'GT Cup', sponsors, crew: { host: 'A. Host' }, intro: 'x' })
+    const out = ev({ series: 'GT Cup', sponsors, guests: { host: 'A. Host' }, intro: 'x' })
     expect(out.intro).toBe('x')
     expect(out.sponsors).toEqual(sponsors)
-    expect(out.crew).toEqual({ host: 'A. Host' })
+    expect(out.guests).toEqual({ host: 'A. Host' })
     expect(out.series).toBe('GT Cup')
   })
 
