@@ -14,6 +14,7 @@
   import GridPage from './routes/grid/GridPage.svelte'
   import EventPage from './routes/event/EventPage.svelte'
   import CountdownPage from './routes/countdown/CountdownPage.svelte'
+  import SchedulePage from './routes/schedule/SchedulePage.svelte'
   import ConfigPage from './routes/config/ConfigPage.svelte'
   import RaceControlPage from './routes/racecontrol/RaceControlPage.svelte'
   import OnBoardHudPage from './routes/onboard/OnBoardHudPage.svelte'
@@ -34,8 +35,8 @@
   // slide with an opaque board background, so it is full-bleed but NOT an overlay
   // route (it must not force a transparent page background). `/grid` is the same
   // kind of opaque takeover slide (the pre-race starting grid), and so is `/event` (the
-  // Event title card) and `/countdown` (the pre-race Countdown card).
-  const FULL_BLEED_ROUTES = [...OVERLAY_ROUTES, '/config', '/results', '/grid', '/event', '/countdown']
+  // Event title card), `/countdown` (the pre-race Countdown card) and `/schedule` (the season's rounds).
+  const FULL_BLEED_ROUTES = [...OVERLAY_ROUTES, '/config', '/results', '/grid', '/event', '/countdown', '/schedule']
 
   onMount(() => {
     if (typeof document === 'undefined') return
@@ -116,6 +117,8 @@
   <EventPage />
 {:else if path === '/countdown'}
   <CountdownPage />
+{:else if path === '/schedule'}
+  <SchedulePage />
 {:else if path === '/config'}
   <ConfigPage />
 {:else}
