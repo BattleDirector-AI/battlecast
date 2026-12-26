@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-26
+
 ### Added
 
 - **A schedule slide (#465, ADR 0044).** The rounds of the season, on `/schedule`. You type each
