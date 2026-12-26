@@ -257,7 +257,19 @@ export const DEFAULT_CONFIG = Object.freeze({
   reducedMotion: false,
   // The broadcaster's slide content (overlay-config rule 73, ADR 0041): one top-level section,
   // not a widget, that the Event slide (`/event`) reads. Later slides add their own keys here.
-  slides: { series: '', round: '', track: '', logo: '', start: '', startedText: 'STARTING NOW' },
+  slides: {
+    series: '',
+    round: '',
+    track: '',
+    logo: '',
+    start: '',
+    startedText: 'STARTING NOW',
+    schedule: [],
+    scheduleNext: 1,
+    scheduleHeading: 'SCHEDULE',
+    crew: [],
+    crewHeading: 'BROADCAST TEAM',
+  },
 })
 
 /** Lower-third trigger defaults (see docs/decisions/0002-lower-third-widgets.md).
@@ -618,13 +630,51 @@ export function normalizeSlidesText(value) {
 /** The Countdown slide's default starting text (overlay-config rule 73, step 6). */
 export const DEFAULT_STARTED_TEXT = 'STARTING NOW'
 
+/** The most rounds of the Schedule slide, and its default heading (rule 73, steps 7 and 9). */
+export const SCHEDULE_MAX = 24
+export const DEFAULT_SCHEDULE_HEADING = 'SCHEDULE'
+
+/** The rounds of the Schedule slide (rule 73, step 7): `{ date, track }` texts; an entry that is
+ *  not an object or has no text is dropped, then the first 24 are kept. */
+function normalizeSchedule(raw) {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((round) => round && typeof round === 'object' && !Array.isArray(round))
+    .map((round) => ({ date: normalizeSlidesText(round.date), track: normalizeSlidesText(round.track) }))
+    .filter((round) => round.date || round.track)
+    .slice(0, SCHEDULE_MAX)
+}
+
+/** The number of the next round (rule 73, step 8): a whole number from 1 to `count + 1`, which
+ *  means that all rounds are done. A greater whole number gives `count + 1`; anything else gives 1. */
+function normalizeScheduleNext(raw, count) {
+  const n = finiteOrNull(raw)
+  return Number.isInteger(n) && n >= 1 ? Math.min(n, count + 1) : 1
+}
+
+/** The most people of the Intro slide, and its default heading (rule 73, steps 10 and 11). */
+export const CREW_MAX = 12
+export const DEFAULT_CREW_HEADING = 'BROADCAST TEAM'
+
+/** The people of the Intro slide (rule 73, step 10): `{ role, name }` texts; an entry that is not
+ *  an object or has no name is dropped, then the first 12 are kept. */
+function normalizeCrew(raw) {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((person) => person && typeof person === 'object' && !Array.isArray(person))
+    .map((person) => ({ role: normalizeSlidesText(person.role), name: normalizeSlidesText(person.name) }))
+    .filter((person) => person.name)
+    .slice(0, CREW_MAX)
+}
+
 /** The profile's `slides` section (overlay-config rule 73): the default for a non-object;
  *  series/round/track through `normalizeSlidesText`, `logo` trimmed; `start` kept only as a real
- *  local `YYYY-MM-DDTHH:MM` (step 5); a blank `startedText` gives the default (step 6); every
- *  other key kept unchanged (forward compatibility), except the prototype-polluting ones. */
+ *  local `YYYY-MM-DDTHH:MM` (step 5); a blank `startedText` gives the default (step 6); the
+ *  Schedule keys as steps 7 to 9 say; the Intro keys as steps 10 and 11 say; every other key kept unchanged (forward compatibility), except the prototype-polluting ones. */
 export function normalizeSlides(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   const start = typeof src.start === 'string' ? src.start.trim() : ''
+  const schedule = normalizeSchedule(src.schedule)
   const out = {
     series: normalizeSlidesText(src.series),
     round: normalizeSlidesText(src.round),
@@ -632,6 +682,11 @@ export function normalizeSlides(raw) {
     logo: typeof src.logo === 'string' ? src.logo.trim() : '',
     start: parseStart(start) ? start : '',
     startedText: normalizeSlidesText(src.startedText) || DEFAULT_STARTED_TEXT,
+    schedule,
+    scheduleNext: normalizeScheduleNext(src.scheduleNext, schedule.length),
+    scheduleHeading: normalizeSlidesText(src.scheduleHeading) || DEFAULT_SCHEDULE_HEADING,
+    crew: normalizeCrew(src.crew),
+    crewHeading: normalizeSlidesText(src.crewHeading) || DEFAULT_CREW_HEADING,
   }
   for (const key of Object.keys(src)) {
     if (!Object.hasOwn(out, key) && !UNSAFE_KEYS.has(key)) out[key] = src[key]

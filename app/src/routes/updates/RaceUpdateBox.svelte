@@ -179,6 +179,13 @@
     overflow: hidden;
     text-overflow: inherit;
   }
+  /* Room for descenders inside both clips at a big text size (overlay-config rule 39b); the margin
+     gives it back, so the card is no taller. */
+  .bc-ru__detail,
+  .bc-ru__detail-text {
+    padding-block: 0.2em;
+    margin-block: -0.2em;
+  }
 
   /* The box's own vintage look (widgets rules 99–100, ADR 0033). Keyed on an ancestor's
      data-theme, so the /config preview stage gets it too. Paint only: the plate, frame and

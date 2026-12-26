@@ -145,6 +145,11 @@ describe('config editor: the Event section (rule 74)', () => {
       logo: '',
       start: '',
       startedText: 'STARTING NOW',
+      schedule: [],
+      scheduleNext: 1,
+      scheduleHeading: 'SCHEDULE',
+      crew: [],
+      crewHeading: 'BROADCAST TEAM',
     })
   })
 
@@ -174,7 +179,7 @@ describe('config editor: the Event section (rule 74)', () => {
     // A valid start and starting text (rule 73, steps 5-6) and an unknown key all survive.
     const start = '2026-11-20T19:00'
     const container = await mountEditor({
-      profile: { slides: { series: 'GT Cup', start, startedText: 'Lights out', crew: ['A'] } },
+      profile: { slides: { series: 'GT Cup', start, startedText: 'Lights out', guests: ['A'] } },
     })
     section(container)
     await typeAndCommit(q(container, 'event-track'), 'Monza')
@@ -182,7 +187,7 @@ describe('config editor: the Event section (rule 74)', () => {
     expect(ev.track).toBe('Monza')
     expect(ev.start).toBe(start)
     expect(ev.startedText).toBe('Lights out')
-    expect(ev.crew).toEqual(['A'])
+    expect(ev.guests).toEqual(['A'])
   })
 })
 

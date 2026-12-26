@@ -82,6 +82,9 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    /* Room for descenders inside the clip; the margin gives it back, so the box is no taller. */
+    padding-block: 0.2em;
+    margin-block: -0.2em;
     font-family: var(--bc-font-ui);
     font-size: var(--bc-size-gap);
     font-weight: var(--bc-weight-name);

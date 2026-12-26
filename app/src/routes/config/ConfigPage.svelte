@@ -27,6 +27,8 @@
     NAME_STYLES,
     normalizeSlidesText,
     SLIDES_TEXT_MAX_LENGTH,
+    SCHEDULE_MAX,
+    CREW_MAX,
   } from '../../lib/overlayConfig.js'
   import { widgetSupportsAutoHide } from '../../lib/widgetIdle.js'
   import HelpTip from '../../lib/HelpTip.svelte'
@@ -512,11 +514,17 @@
   // ---- the Event section (overlay-config rules 73-75) -------------------------
   // Each text input commits like an info line: Enter (not mid-IME) or `change`, never per
   // keystroke; Escape, or a commit that normalizes to the stored text, shows the stored text.
-  function slidesTextField(field) {
+  const slidesTextField = (field) =>
+    slidesTextInput(
+      () => config.slides[field] ?? '',
+      (text) => (config = editor.setSlidesField(config, field, text)),
+    )
+  /** The commit behaviour of one `slides` text input: `shown` reads its stored text, `store`
+   *  writes a changed text. */
+  function slidesTextInput(shown, store) {
     return (el) => {
-      const shown = () => config.slides[field] ?? ''
       const commit = () => {
-        if (normalizeSlidesText(el.value) !== shown()) config = editor.setSlidesField(config, field, el.value)
+        if (normalizeSlidesText(el.value) !== shown()) store(el.value)
         el.value = shown()
       }
       const onkeydown = (e) => {
@@ -531,6 +539,48 @@
       }
     }
   }
+
+  // ---- the Schedule section (overlay-config rule 80) --------------------------
+  let newRoundDate = $state('')
+  let newRoundTrack = $state('')
+  const scheduleField = (index, field) =>
+    slidesTextInput(
+      () => config.slides.schedule[index]?.[field] ?? '',
+      (text) => (config = editor.setScheduleRound(config, index, field, text)),
+    )
+  function addScheduleRound() {
+    const before = config.slides.schedule.length
+    const next = editor.addScheduleRound(config, { date: newRoundDate, track: newRoundTrack })
+    if (next.slides.schedule.length === before) return
+    config = next
+    newRoundDate = ''
+    newRoundTrack = ''
+  }
+  function addScheduleRoundOnEnter(e) {
+    if (e.key === 'Enter' && !e.isComposing) addScheduleRound()
+  }
+  const roundLabel = (round, i) => [i + 1, round.date, round.track].filter(Boolean).join(' · ')
+
+  // ---- the Intro section (overlay-config rule 81) -----------------------------
+  let newCrewRole = $state('')
+  let newCrewName = $state('')
+  const crewField = (index, field) =>
+    slidesTextInput(
+      () => config.slides.crew[index]?.[field] ?? '',
+      (text) => (config = editor.setCrewMember(config, index, field, text)),
+    )
+  function addCrewMember() {
+    const before = config.slides.crew.length
+    const next = editor.addCrewMember(config, { role: newCrewRole, name: newCrewName })
+    if (next.slides.crew.length === before) return
+    config = next
+    newCrewRole = ''
+    newCrewName = ''
+  }
+  function addCrewMemberOnEnter(e) {
+    if (e.key === 'Enter' && !e.isComposing) addCrewMember()
+  }
+
   const setSlidesLogo = (url) => (config = editor.setSlidesField(config, 'logo', url))
   // The stored series logo keeps its own option when no server image has its URL (rule 75), so a
   // profile from a static host keeps its logo.
@@ -1851,6 +1901,180 @@
         </label>
       </section>
 
+      <!-- The Schedule section (overlay-config rule 80, ADR 0044): the three Schedule keys of
+           `slides`. The series name and logo stay in the Event section. -->
+      <section class="panel__group" data-testid="schedule-section">
+        <h2>Schedule<HelpTip text={FIELD_HELP.scheduleSection} label="the Schedule slide" testid="help-schedule" /></h2>
+        <label>
+          heading
+          <HelpTip text={FIELD_HELP.scheduleHeading} label="schedule heading" testid="help-schedule-heading" />
+          <input
+            type="text"
+            maxlength={SLIDES_TEXT_MAX_LENGTH}
+            data-testid="schedule-heading"
+            value={config.slides.scheduleHeading}
+            {@attach slidesTextField('scheduleHeading')}
+          />
+        </label>
+        <div class="info-lines info-lines--section">
+          <span class="info-lines__title">
+            rounds
+            <HelpTip text={FIELD_HELP.scheduleRounds} label="rounds" testid="help-schedule-rounds" />
+          </span>
+          <ul class="logo-list">
+            {#each config.slides.schedule as round, i (i)}
+              <li>
+                <input
+                  type="text"
+                  maxlength={SLIDES_TEXT_MAX_LENGTH}
+                  placeholder="date"
+                  aria-label="round {i + 1} date"
+                  data-testid="schedule-date-{i}"
+                  value={round.date}
+                  {@attach scheduleField(i, 'date')}
+                />
+                <input
+                  type="text"
+                  maxlength={SLIDES_TEXT_MAX_LENGTH}
+                  placeholder="track"
+                  aria-label="round {i + 1} track"
+                  data-testid="schedule-track-{i}"
+                  value={round.track}
+                  {@attach scheduleField(i, 'track')}
+                />
+                <button
+                  type="button"
+                  aria-label="remove round {i + 1}"
+                  data-testid="schedule-remove-{i}"
+                  onclick={() => (config = editor.removeScheduleRound(config, i))}
+                >✕</button>
+              </li>
+            {/each}
+          </ul>
+          <div class="info-lines__add">
+            <input
+              type="text"
+              maxlength={SLIDES_TEXT_MAX_LENGTH}
+              placeholder="14–15 Nov"
+              aria-label="new round date"
+              data-testid="schedule-new-date"
+              bind:value={newRoundDate}
+              onkeydown={addScheduleRoundOnEnter}
+            />
+            <input
+              type="text"
+              maxlength={SLIDES_TEXT_MAX_LENGTH}
+              placeholder="Monza"
+              aria-label="new round track"
+              data-testid="schedule-new-track"
+              bind:value={newRoundTrack}
+              onkeydown={addScheduleRoundOnEnter}
+            />
+            <button
+              type="button"
+              data-testid="schedule-add"
+              disabled={config.slides.schedule.length >= SCHEDULE_MAX}
+              onclick={addScheduleRound}
+            >Add</button>
+          </div>
+        </div>
+        <label>
+          next round
+          <HelpTip text={FIELD_HELP.scheduleNext} label="next round" testid="help-schedule-next" />
+          <select
+            data-testid="schedule-next"
+            disabled={!config.slides.schedule.length}
+            value={String(config.slides.scheduleNext)}
+            onchange={(e) =>
+              (config = editor.setSlidesField(config, 'scheduleNext', Number(e.currentTarget.value)))}
+          >
+            {#each config.slides.schedule as round, i (i)}
+              <option value={String(i + 1)}>{roundLabel(round, i)}</option>
+            {/each}
+            <option value={String(config.slides.schedule.length + 1)}>All rounds done</option>
+          </select>
+        </label>
+      </section>
+
+      <!-- The Intro section (overlay-config rule 81, ADR 0045): the two Intro keys of
+           `slides`. The series name and logo stay in the Event section. -->
+      <section class="panel__group" data-testid="intro-section">
+        <h2>Intro<HelpTip text={FIELD_HELP.introSection} label="the Intro slide" testid="help-intro" /></h2>
+        <label>
+          heading
+          <HelpTip text={FIELD_HELP.introHeading} label="intro heading" testid="help-intro-heading" />
+          <input
+            type="text"
+            maxlength={SLIDES_TEXT_MAX_LENGTH}
+            data-testid="intro-heading"
+            value={config.slides.crewHeading}
+            {@attach slidesTextField('crewHeading')}
+          />
+        </label>
+        <div class="info-lines info-lines--section">
+          <span class="info-lines__title">
+            people
+            <HelpTip text={FIELD_HELP.introCrew} label="people" testid="help-intro-crew" />
+          </span>
+          <ul class="logo-list">
+            {#each config.slides.crew as person, i (i)}
+              <li>
+                <input
+                  type="text"
+                  maxlength={SLIDES_TEXT_MAX_LENGTH}
+                  placeholder="role (optional)"
+                  aria-label="person {i + 1} role"
+                  data-testid="intro-role-{i}"
+                  value={person.role}
+                  {@attach crewField(i, 'role')}
+                />
+                <input
+                  type="text"
+                  maxlength={SLIDES_TEXT_MAX_LENGTH}
+                  placeholder="name"
+                  aria-label="person {i + 1} name"
+                  data-testid="intro-name-{i}"
+                  value={person.name}
+                  {@attach crewField(i, 'name')}
+                />
+                <button
+                  type="button"
+                  aria-label="remove person {i + 1}"
+                  data-testid="intro-remove-{i}"
+                  onclick={() => (config = editor.removeCrewMember(config, i))}
+                >✕</button>
+              </li>
+            {/each}
+          </ul>
+          <div class="info-lines__add">
+            <input
+              type="text"
+              maxlength={SLIDES_TEXT_MAX_LENGTH}
+              placeholder="Commentator"
+              aria-label="new person role"
+              data-testid="intro-new-role"
+              bind:value={newCrewRole}
+              onkeydown={addCrewMemberOnEnter}
+            />
+            <input
+              type="text"
+              maxlength={SLIDES_TEXT_MAX_LENGTH}
+              placeholder="Name"
+              aria-label="new person name"
+              data-testid="intro-new-name"
+              bind:value={newCrewName}
+              onkeydown={addCrewMemberOnEnter}
+            />
+            <button
+              type="button"
+              data-testid="intro-add"
+              disabled={config.slides.crew.length >= CREW_MAX}
+              onclick={addCrewMember}
+            >Add</button>
+          </div>
+        </div>
+      </section>
+
       <section class="panel__group">
         <h2>Producer<HelpTip text={FIELD_HELP.producerSrc} label="the producer feed" testid="help-producer" /></h2>
         <label>
@@ -1965,13 +2189,16 @@
     line-height: 1.5;
   }
   .section-note code {
+    /* The global code rule sets a near-white chip in a light OS theme. */
+    background: #232a36;
     color: #cbd5e3;
     font-size: 0.72rem;
   }
   .config__bar h1 {
     flex: none;
-    /* The global h1 rule sets a near-black colour for the template's light theme. */
+    /* The global h1 rule sets the template's font and, in a light OS theme, a near-black colour. */
     color: inherit;
+    font-family: inherit;
     white-space: nowrap;
     font-size: 1rem;
     margin: 0;
@@ -2100,6 +2327,7 @@
     padding: 0.75rem 0.9rem;
   }
   .panel__group h2 {
+    font-family: inherit;
     font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -2308,6 +2536,11 @@
     flex-direction: column;
     gap: 0.3rem;
     width: 100%;
+  }
+  /* In a section of its own (not a widget row) the list has the size and spacing of a label. */
+  .info-lines--section {
+    font-size: 0.8rem;
+    margin-bottom: 0.4rem;
   }
   .info-lines .logo-list li input[type='text'],
   .info-lines__add input[type='text'] {
