@@ -28,6 +28,7 @@
     normalizeSlidesText,
     SLIDES_TEXT_MAX_LENGTH,
     SCHEDULE_MAX,
+    CREW_MAX,
   } from '../../lib/overlayConfig.js'
   import { widgetSupportsAutoHide } from '../../lib/widgetIdle.js'
   import HelpTip from '../../lib/HelpTip.svelte'
@@ -559,6 +560,26 @@
     if (e.key === 'Enter' && !e.isComposing) addScheduleRound()
   }
   const roundLabel = (round, i) => [i + 1, round.date, round.track].filter(Boolean).join(' · ')
+
+  // ---- the Intro section (overlay-config rule 81) -----------------------------
+  let newCrewRole = $state('')
+  let newCrewName = $state('')
+  const crewField = (index, field) =>
+    slidesTextInput(
+      () => config.slides.crew[index]?.[field] ?? '',
+      (text) => (config = editor.setCrewMember(config, index, field, text)),
+    )
+  function addCrewMember() {
+    const before = config.slides.crew.length
+    const next = editor.addCrewMember(config, { role: newCrewRole, name: newCrewName })
+    if (next.slides.crew.length === before) return
+    config = next
+    newCrewRole = ''
+    newCrewName = ''
+  }
+  function addCrewMemberOnEnter(e) {
+    if (e.key === 'Enter' && !e.isComposing) addCrewMember()
+  }
 
   const setSlidesLogo = (url) => (config = editor.setSlidesField(config, 'logo', url))
   // The stored series logo keeps its own option when no server image has its URL (rule 75), so a
@@ -1973,6 +1994,85 @@
             <option value={String(config.slides.schedule.length + 1)}>All rounds done</option>
           </select>
         </label>
+      </section>
+
+      <!-- The Intro section (overlay-config rule 81, ADR 0045): the two Intro keys of
+           `slides`. The series name and logo stay in the Event section. -->
+      <section class="panel__group" data-testid="intro-section">
+        <h2>Intro<HelpTip text={FIELD_HELP.introSection} label="the Intro slide" testid="help-intro" /></h2>
+        <label>
+          heading
+          <HelpTip text={FIELD_HELP.introHeading} label="intro heading" testid="help-intro-heading" />
+          <input
+            type="text"
+            maxlength={SLIDES_TEXT_MAX_LENGTH}
+            data-testid="intro-heading"
+            value={config.slides.crewHeading}
+            {@attach slidesTextField('crewHeading')}
+          />
+        </label>
+        <div class="info-lines info-lines--section">
+          <span class="info-lines__title">
+            people
+            <HelpTip text={FIELD_HELP.introCrew} label="people" testid="help-intro-crew" />
+          </span>
+          <ul class="logo-list">
+            {#each config.slides.crew as person, i (i)}
+              <li>
+                <input
+                  type="text"
+                  maxlength={SLIDES_TEXT_MAX_LENGTH}
+                  placeholder="role (optional)"
+                  aria-label="person {i + 1} role"
+                  data-testid="intro-role-{i}"
+                  value={person.role}
+                  {@attach crewField(i, 'role')}
+                />
+                <input
+                  type="text"
+                  maxlength={SLIDES_TEXT_MAX_LENGTH}
+                  placeholder="name"
+                  aria-label="person {i + 1} name"
+                  data-testid="intro-name-{i}"
+                  value={person.name}
+                  {@attach crewField(i, 'name')}
+                />
+                <button
+                  type="button"
+                  aria-label="remove person {i + 1}"
+                  data-testid="intro-remove-{i}"
+                  onclick={() => (config = editor.removeCrewMember(config, i))}
+                >✕</button>
+              </li>
+            {/each}
+          </ul>
+          <div class="info-lines__add">
+            <input
+              type="text"
+              maxlength={SLIDES_TEXT_MAX_LENGTH}
+              placeholder="Commentator"
+              aria-label="new person role"
+              data-testid="intro-new-role"
+              bind:value={newCrewRole}
+              onkeydown={addCrewMemberOnEnter}
+            />
+            <input
+              type="text"
+              maxlength={SLIDES_TEXT_MAX_LENGTH}
+              placeholder="Name"
+              aria-label="new person name"
+              data-testid="intro-new-name"
+              bind:value={newCrewName}
+              onkeydown={addCrewMemberOnEnter}
+            />
+            <button
+              type="button"
+              data-testid="intro-add"
+              disabled={config.slides.crew.length >= CREW_MAX}
+              onclick={addCrewMember}
+            >Add</button>
+          </div>
+        </div>
       </section>
 
       <section class="panel__group">

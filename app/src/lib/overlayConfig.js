@@ -267,6 +267,8 @@ export const DEFAULT_CONFIG = Object.freeze({
     schedule: [],
     scheduleNext: 1,
     scheduleHeading: 'SCHEDULE',
+    crew: [],
+    crewHeading: 'BROADCAST TEAM',
   },
 })
 
@@ -650,10 +652,25 @@ function normalizeScheduleNext(raw, count) {
   return Number.isInteger(n) && n >= 1 ? Math.min(n, count + 1) : 1
 }
 
+/** The most people of the Intro slide, and its default heading (rule 73, steps 10 and 11). */
+export const CREW_MAX = 12
+export const DEFAULT_CREW_HEADING = 'BROADCAST TEAM'
+
+/** The people of the Intro slide (rule 73, step 10): `{ role, name }` texts; an entry that is not
+ *  an object or has no name is dropped, then the first 12 are kept. */
+function normalizeCrew(raw) {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((person) => person && typeof person === 'object' && !Array.isArray(person))
+    .map((person) => ({ role: normalizeSlidesText(person.role), name: normalizeSlidesText(person.name) }))
+    .filter((person) => person.name)
+    .slice(0, CREW_MAX)
+}
+
 /** The profile's `slides` section (overlay-config rule 73): the default for a non-object;
  *  series/round/track through `normalizeSlidesText`, `logo` trimmed; `start` kept only as a real
  *  local `YYYY-MM-DDTHH:MM` (step 5); a blank `startedText` gives the default (step 6); the
- *  Schedule keys as steps 7 to 9 say; every other key kept unchanged (forward compatibility), except the prototype-polluting ones. */
+ *  Schedule keys as steps 7 to 9 say; the Intro keys as steps 10 and 11 say; every other key kept unchanged (forward compatibility), except the prototype-polluting ones. */
 export function normalizeSlides(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   const start = typeof src.start === 'string' ? src.start.trim() : ''
@@ -668,6 +685,8 @@ export function normalizeSlides(raw) {
     schedule,
     scheduleNext: normalizeScheduleNext(src.scheduleNext, schedule.length),
     scheduleHeading: normalizeSlidesText(src.scheduleHeading) || DEFAULT_SCHEDULE_HEADING,
+    crew: normalizeCrew(src.crew),
+    crewHeading: normalizeSlidesText(src.crewHeading) || DEFAULT_CREW_HEADING,
   }
   for (const key of Object.keys(src)) {
     if (!Object.hasOwn(out, key) && !UNSAFE_KEYS.has(key)) out[key] = src[key]
