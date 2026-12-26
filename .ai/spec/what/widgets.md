@@ -1530,6 +1530,172 @@ the profile's `slides` section (`overlay-config.md` rule 73). Decision records:
        The series name is the preset's white (`--bc-text-2`). The block changes no box size.
      - The timer and the starting line have the base look.
 
+### Schedule slide (`/schedule`, #465)
+
+The Schedule slide lists the rounds of the season. It shows which rounds are done and which round
+is next. The broadcaster types the rounds and selects the next round in `/config`. The slide reads
+them from the profile's `slides` section (`overlay-config.md` rule 73). Decision records:
+`docs/decisions/0041-event-slide-shared-slides-section.md`,
+`docs/decisions/0044-schedule-slide-picked-next-round.md`.
+
+142. **The route.** `/schedule` is a full-screen **opaque takeover** slide, as `/event` is
+     (rule 123).
+     - The page fills the window. Its background is not transparent.
+     - The page loads the profile that `?profile=` names (`overlay-config.md` rules 4–5). It reads
+       only the profile's `slides` section.
+     - The page opens no producer connection. It shows the same slide when no producer runs.
+     - The slide is not a widget. `/all` does not show it, and `widgets` has no `schedule` key.
+     - The page ignores `?class=`, `?show=`, `?hide=` and `?src=`.
+143. **The content.** The slide (`data-testid="schedule-slide"`) draws its board on the full page.
+     On the board it shows these parts, in this order, from top to bottom:
+     1. the logo (`data-testid="schedule-logo"`), an image of the `slides.logo` URL,
+     2. the series name (`data-testid="schedule-series"`), the text of `slides.series`,
+     3. the heading (`data-testid="schedule-heading"`), the text of `slides.scheduleHeading`,
+     4. the list (`data-testid="schedule-list"`), with one row
+        (`data-testid="schedule-round"`) for each round of `slides.schedule`, in the stored order.
+
+     Each row shows these cells, in this order:
+     1. the round number (`data-testid="schedule-number"`): 1 for the first round, then 2, and so
+        on,
+     2. the date (`data-testid="schedule-date"`), the round's `date` text,
+     3. the track (`data-testid="schedule-track"`), the round's `track` text,
+     4. the marker (`data-testid="schedule-marker"`), as rule 144 says.
+
+     The slide does not show `slides.round` or `slides.track`. Each text part keeps the case of its
+     text. The slide's type style shows all text in capitals.
+144. **Done and next.** `slides.scheduleNext` is the number of the next round. It decides the state
+     of each row. The row has the state in its `data-state` attribute.
+
+     | Round number | `data-state` | Marker text |
+     |---|---|---|
+     | less than `scheduleNext` | `done` | `DONE` |
+     | equal to `scheduleNext` | `next` | `NEXT` |
+     | more than `scheduleNext` | `upcoming` | no text |
+
+     - When `scheduleNext` is one more than the number of rounds, all rounds are done. Then no row
+       has the marker `NEXT`.
+     - The slide does not read the clock and does not read the date text. A round changes its state
+       only when the profile changes.
+145. **Empty fields.** A field that is an empty string has no part, as on the Event slide
+     (rule 125).
+     - An empty `logo` gives no image element. An empty `series` gives no series element.
+     - When there are no rounds, the slide shows no heading and no list.
+     - A round with an empty `date` or an empty `track` keeps its row and its other cells. The
+       empty cell holds its column, so the cells stay in line in each column of rounds.
+     - When `logo` and `series` are empty and there are no rounds, the slide shows only its board.
+     - A logo that does not load follows rule 126. The slide removes the image element. When a
+       live reload gives a different `logo`, the slide tries the new URL.
+146. **One or two columns.** With 12 rounds or fewer, the list is one column. With more than 12
+     rounds, the list is two columns. The left column holds rounds 1 to 12, and the right column
+     holds the other rounds. A page of 1920 × 1080 has room for 24 rounds, a logo, a series name
+     and a heading, when each text part is one line.
+147. **No entrance.** The slide has no entrance and no exit of its own, as the Event slide
+     (rule 127). It shows its content at once when the profile loads, under every motion mode. A
+     live reload that changes the content changes it at once, with no transition
+     (`overlay-config.md` rule 22).
+148. **The look under `modern`.** The board, the column and the series name have the look of the
+     Event slide (rule 128). The slide shows all text in capitals.
+     - The board is the opaque board colour (`--bc-board`). It is at least as tall as the page
+       (`100vh`). The parts are a column, centred on both axes.
+     - The logo keeps its aspect ratio. It is at most 15% of the page height and at most 60% of the
+       page width. It is smaller than on the Event slide, because the list needs the room.
+     - The heading is in the label style, in the third text colour (`--bc-text-3`).
+     - The round number is in the numeral face. The date and the marker are in the interface face.
+       The track is in the display face, at the name size. A space of 20px (`--bc-space-5`)
+       separates the cells of a row.
+     - A `done` row is in the third text colour. An `upcoming` row is in the text colour
+       (`--bc-text`).
+     - The `next` row is in the text colour. It has a frame, 1px wide and in the third text colour,
+       inside its edge. Its marker is in the accent colour (`--bc-accent`).
+     - A text part that is wider than its cell wraps onto more lines. The slide does not cut text.
+149. **The look under `vintage70`.** On top of the base look (`overlay-config.md` rule 60) the slide
+     takes the look of the Event slide under `vintage70` (rule 129). Everything this rule does not
+     name renders the base look.
+     - **Board.** The board is solid black (`--bc-plate-solid`).
+     - **Series rule.** A solid rule, 4px high and in the preset's accent colour, runs along the
+       bottom edge of the series name, inside it. The series name is no taller.
+     - **Heading in teal.** The heading is the subhead colour (`--bc-subhead`).
+     - **Next marker in white.** The marker of the `next` row is warm white (`--bc-text-2`).
+     - **The red marks nothing else.** The series rule is the only element in the accent colour.
+150. **The look under `vintage80`.** On top of the base look the slide takes the look of the Event
+     slide under `vintage80` (rule 130). Everything this rule does not name renders the base look.
+     - **Board.** The board is solid black (`--bc-plate-solid`).
+     - **Series name on a Scoreboard plate.** The series name sits on a block in the preset's header
+       red (`--bc-header`). The block extends 6px past the text on every side and has no shadow.
+       The series name is the preset's white (`--bc-text-2`). The block changes no box size.
+     - **Heading in white.** The heading is the preset's white (`--bc-text-2`).
+
+### Intro slide (`/intro`, #466)
+
+The Intro slide shows the people who make the broadcast, each with a role and a name. The
+broadcaster types them in `/config`. The slide reads them from the profile's `slides` section
+(`overlay-config.md` rule 73). Decision records:
+`docs/decisions/0041-event-slide-shared-slides-section.md`,
+`docs/decisions/0045-intro-slide-one-line-per-person.md`.
+
+151. **The route.** `/intro` is a full-screen **opaque takeover** slide, as `/event` is (rule 123).
+     - The page fills the window. Its background is not transparent.
+     - The page loads the profile that `?profile=` names (`overlay-config.md` rules 4–5). It reads
+       only the profile's `slides` section.
+     - The page opens no producer connection. It shows the same slide when no producer runs.
+     - The slide is not a widget. `/all` does not show it, and `widgets` has no `intro` key.
+     - The page ignores `?class=`, `?show=`, `?hide=` and `?src=`.
+152. **The content.** The slide (`data-testid="intro-slide"`) draws its board on the full page. On
+     the board it shows these parts, in this order, from top to bottom:
+     1. the logo (`data-testid="intro-logo"`), an image of the `slides.logo` URL,
+     2. the series name (`data-testid="intro-series"`), the text of `slides.series`,
+     3. the heading (`data-testid="intro-heading"`), the text of `slides.crewHeading`,
+     4. the crew (`data-testid="intro-crew"`), with one row (`data-testid="intro-person"`) for each
+        person of `slides.crew`, in the stored order.
+
+     Each row shows the role (`data-testid="intro-role"`) and then the name
+     (`data-testid="intro-name"`). Two people with the same role have two rows, and each row shows
+     the role. The slide does not show `slides.round` or `slides.track`. Each text part keeps the
+     case of its text. The slide's type style shows all text in capitals.
+153. **Empty fields.** A field that is an empty string has no part, as on the Event slide
+     (rule 125).
+     - An empty `logo` gives no image element. An empty `series` gives no series element.
+     - When the crew has no people, the slide shows no heading and no crew.
+     - A person with an empty role keeps the row and the name. The empty role cell holds its
+       column, so all names stay in line.
+     - When `logo` and `series` are empty and the crew has no people, the slide shows only its
+       board.
+     - A logo that does not load follows rule 126. The slide removes the image element. When a
+       live reload gives a different `logo`, the slide tries the new URL.
+154. **Room for the crew.** The crew is one column. A page of 1920 × 1080 has room for 12 people, a
+     logo, a series name and a heading, when each text part is one line.
+155. **No entrance.** The slide has no entrance and no exit of its own, as the Event slide
+     (rule 127). It shows its content at once when the profile loads, under every motion mode. A
+     live reload that changes the content changes it at once, with no transition
+     (`overlay-config.md` rule 22).
+156. **The look under `modern`.** The board, the column and the series name have the look of the
+     Event slide (rule 128). The slide shows all text in capitals.
+     - The board is the opaque board colour (`--bc-board`). It is at least as tall as the page
+       (`100vh`). The parts are a column, centred on both axes.
+     - The logo keeps its aspect ratio. It is at most 15% of the page height and at most 60% of the
+       page width, as on the Schedule slide (rule 148).
+     - The heading is in the label style, in the third text colour (`--bc-text-3`).
+     - A space of 20px (`--bc-space-5`) separates the two halves of a row.
+     - The role is at the right edge of the left half of the row. It is in the interface face, in
+       the third text colour. The name is at the left edge of the right half. It is in the display
+       face, at the name size, in the text colour (`--bc-text`).
+     - A text part that is wider than its cell wraps onto more lines. The slide does not cut text.
+157. **The look under `vintage70`.** On top of the base look (`overlay-config.md` rule 60) the slide
+     takes the look of the Event slide under `vintage70` (rule 129). Everything this rule does not
+     name renders the base look.
+     - **Board.** The board is solid black (`--bc-plate-solid`).
+     - **Series rule.** A solid rule, 4px high and in the preset's accent colour, runs along the
+       bottom edge of the series name, inside it. The series name is no taller.
+     - **Heading in teal.** The heading is the subhead colour (`--bc-subhead`).
+     - **The red marks nothing else.** The series rule is the only element in the accent colour.
+158. **The look under `vintage80`.** On top of the base look the slide takes the look of the Event
+     slide under `vintage80` (rule 130). Everything this rule does not name renders the base look.
+     - **Board.** The board is solid black (`--bc-plate-solid`).
+     - **Series name on a Scoreboard plate.** The series name sits on a block in the preset's header
+       red (`--bc-header`). The block extends 6px past the text on every side and has no shadow.
+       The series name is the preset's white (`--bc-text-2`). The block changes no box size.
+     - **Heading in white.** The heading is the preset's white (`--bc-text-2`).
+
 ### Field filter & auto-hide
 
 28. **`?class=`** is a **cross-route** field filter, not a per-widget knob: `/tower`, `/all`,

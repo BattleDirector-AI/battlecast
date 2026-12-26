@@ -8,7 +8,9 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.js',
   timeout: 120_000,
-  workers: 1,
+  // Each test opens its own page and shares nothing.
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 6,
   reporter: 'list',
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,

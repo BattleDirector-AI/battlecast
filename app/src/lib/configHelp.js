@@ -275,6 +275,33 @@ export const FIELD_HELP = Object.freeze({
     'The text the slide shows in place of the timer at the race start (e.g. "Lights out"). Up ' +
     'to 80 characters. It applies when you press Enter or leave the field. Leave it empty for ' +
     'the default, STARTING NOW.',
+  scheduleSection:
+    'The Schedule slide: a full screen card with the rounds of the season, the done rounds and the ' +
+    'next round marked. It is its own Browser Source: add /schedule?profile= followed by this ' +
+    "profile's name to OBS. It fills the screen on a solid board. The editor preview does not show " +
+    'it. The series name and the logo come from the Event section. With no rounds the slide shows ' +
+    'no heading and no list.',
+  scheduleHeading:
+    'The heading above the rounds. Up to 80 characters. A blank heading shows SCHEDULE.',
+  scheduleRounds:
+    'The rounds, in the order the slide shows them. The date is text, so "14–15 Nov" and "TBA" both ' +
+    'work. A round needs a date or a track. Up to 24 rounds; more than 12 make two columns. To ' +
+    'delete a round, click its ✕.',
+  scheduleNext:
+    'The round the slide marks as NEXT. The rounds before it show as DONE. The slide does not read ' +
+    'the dates, so change the next round after each event. Pick "All rounds done" after the last ' +
+    'round.',
+  introSection:
+    'The Intro slide: a full screen card with the people who make the broadcast. It is its own ' +
+    "Browser Source: add /intro?profile= followed by this profile's name to OBS. It fills the " +
+    'screen on a solid board. The editor preview does not show it. The series name and the logo ' +
+    'come from the Event section. With no people the slide shows no heading and no names.',
+  introHeading:
+    'The heading above the names. Up to 80 characters. A blank heading shows BROADCAST TEAM.',
+  introCrew:
+    'The people, one line for each, in the order the slide shows them. The role is optional; the ' +
+    'name is not. Two people can have the same role. Up to 12 people. To delete a person, click ' +
+    'their ✕.',
   logoPerSlot: 'How long each logo stays on screen before the next one takes its place.',
   logoOrder:
     '"sequential" plays the logos in the order listed above. "shuffle" mixes them up, so the same ' +

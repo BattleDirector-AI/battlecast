@@ -19,6 +19,7 @@ import {
   normalizeInfoLine,
   INFO_LINES_MAX,
   normalizeSlides,
+  normalizeSlidesText,
 } from './overlayConfig.js'
 
 /** Clamp a widget's geometry so it stays a sane box within the given canvas. */
@@ -270,12 +271,62 @@ export function setNameStyle(config, value) {
   return next
 }
 
-/** Set one field of the profile's `slides` section (overlay-config.md rules 73-75): `series`,
- *  `round`, `track` or `logo`, normalized as rule 73 says. Every other key of `slides` is kept. */
+/** Set one field of the profile's `slides` section (overlay-config.md rules 73-81), normalized as rule 73 says. Every other key of `slides` is kept. */
 export function setSlidesField(config, field, text) {
   const next = normalizeConfig(config)
   next.slides = normalizeSlides({ ...next.slides, [field]: text })
   return next
+}
+
+/** Add a round to the end of the Schedule slide's list (overlay-config.md rule 80). A round with no
+ *  text, or a round after the 24th, adds nothing. */
+export function addScheduleRound(config, round) {
+  return setSlidesField(config, 'schedule', [...normalizeConfig(config).slides.schedule, round])
+}
+
+/** Change the `date` or the `track` of one round (rule 80). A text that leaves the round with no
+ *  text changes nothing: only `removeScheduleRound` deletes a round. */
+export function setScheduleRound(config, index, field, text) {
+  const next = normalizeConfig(config)
+  const rounds = next.slides.schedule.map((round, i) => (i === index ? { ...round, [field]: text } : round))
+  const changed = rounds[index]
+  if (!changed || !(normalizeSlidesText(changed.date) || normalizeSlidesText(changed.track))) return next
+  next.slides = normalizeSlides({ ...next.slides, schedule: rounds })
+  return next
+}
+
+/** Remove one round (rule 80). The next round stays the same round; when the next round itself goes,
+ *  the round after it becomes the next. */
+export function removeScheduleRound(config, index) {
+  const next = normalizeConfig(config)
+  const { schedule, scheduleNext } = next.slides
+  next.slides = normalizeSlides({
+    ...next.slides,
+    schedule: schedule.filter((_, i) => i !== index),
+    scheduleNext: index + 1 < scheduleNext ? scheduleNext - 1 : scheduleNext,
+  })
+  return next
+}
+
+/** Add a person to the end of the Intro slide's crew (overlay-config.md rule 81). A person with no
+ *  name, or a person after the 12th, adds nothing. */
+export function addCrewMember(config, person) {
+  return setSlidesField(config, 'crew', [...normalizeConfig(config).slides.crew, person])
+}
+
+/** Change the `role` or the `name` of one person (rule 81). A blank name changes nothing: only
+ *  `removeCrewMember` deletes a person. */
+export function setCrewMember(config, index, field, text) {
+  const next = normalizeConfig(config)
+  if (field === 'name' && !normalizeSlidesText(text)) return next
+  const crew = next.slides.crew.map((person, i) => (i === index ? { ...person, [field]: text } : person))
+  next.slides = normalizeSlides({ ...next.slides, crew })
+  return next
+}
+
+/** Remove one person (rule 81). */
+export function removeCrewMember(config, index) {
+  return setSlidesField(config, 'crew', normalizeConfig(config).slides.crew.filter((_, i) => i !== index))
 }
 
 /** The overlay-wide look preset (overlay-config rules 58, 62); anything unknown is `modern`. */

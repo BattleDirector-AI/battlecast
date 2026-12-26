@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **A schedule slide (#465, ADR 0044).** The rounds of the season, on `/schedule`. You type each
+  round's date and track in `/config` and pick the next round. The rounds before it show `DONE`.
+  It holds up to 24 rounds.
+- **An intro slide (#466, ADR 0045).** Your broadcast crew, on `/intro`: one line for each person,
+  with a role and a name. It holds up to 12 people.
+- Both slides use the series name and logo from the Event section of `/config`, and follow the
+  look you picked. With them, the slide set of #30 is complete.
+
+### Fixed
+
+- **Letters such as g and y are no longer cut at large text sizes** in the weather conditions and
+  in the detail line of the race update box (#503).
+- **The countdown slide shows its default starting text** when the text is missing (#496).
+- **The `/config` page keeps its own fonts and colours** for code text and headings (#511).
+
+### Internal
+
+- The layout check sees every box that can cut text, for all themes and sizes (#502, #503, #507,
+  #509). `make test-layout` runs it locally.
+- More tests for the save bar, the default layout and the countdown's start time (#490, #497,
+  #513).
+
 ## [0.18.0] - 2026-12-25
 
 ### Added
