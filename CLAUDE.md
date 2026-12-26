@@ -36,6 +36,7 @@ Node ≥ 22. The `server/` and `producers/mock/` are zero-dependency (Node built
 | `make dev` | Run the full stack: app `:5173`, mock producer `:8080`, companion server `:7397`. |
 | `make build` | Build the production app bundle (`app/dist`). |
 | `make test` | Run the app test suite (Vitest). |
+| `make test-layout` | Build the app, then check the real layout in headless Chromium (Playwright). |
 | `make lint` | Lint the app (ESLint). |
 | `make spec-lint` | Check specs are plain English (ASD-STE100). Counts may only go down. |
 | `make dev-app` / `dev-mock` / `dev-server` | Run one piece on its own. |
